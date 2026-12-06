@@ -4,7 +4,7 @@ interface Props {
   onPageChange: (page: number) => void
 }
 
-export function Pagination({ page, totalPages, onPageChange }: Props) {
+export function Pagination({ page, totalPages, onPageChange }: Readonly<Props>) {
   if (totalPages <= 1) return null
 
   return (

@@ -8,7 +8,7 @@ interface Props {
   children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode
 }
 
-export function Field({ label, error, hint, children }: Props) {
+export function Field({ label, error, hint, children }: Readonly<Props>) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined

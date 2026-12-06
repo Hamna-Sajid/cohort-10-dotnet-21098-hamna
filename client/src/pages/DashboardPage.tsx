@@ -57,50 +57,60 @@ export function DashboardPage() {
               All tasks
             </Link>
           </div>
-          {pending.isPending || inProgress.isPending ? (
-            <Loading />
-          ) : upNext.length === 0 ? (
-            <EmptyState
-              title="A clear page."
-              action={
-                <Link to="/tasks/new" className="btn">
-                  Write the first entry
-                </Link>
-              }
-            >
-              Nothing is waiting on you right now.
-            </EmptyState>
-          ) : (
-            <ul className="ledger">
-              {upNext.map((task) => (
-                <LedgerRow key={task.id} task={task} showAssignee={isAdmin} />
-              ))}
-            </ul>
-          )}
+          <UpNextList loading={pending.isPending || inProgress.isPending} tasks={upNext} showAssignee={isAdmin} />
         </section>
 
         <section aria-labelledby="finished">
           <div className="section-head">
             <h2 id="finished">Recently struck through</h2>
           </div>
-          {finished.isPending ? (
-            <Loading />
-          ) : finished.data && finished.data.items.length > 0 ? (
-            <ul className="ledger ledger--done">
-              {finished.data.items.map((task) => (
-                <LedgerRow key={task.id} task={task} showAssignee={isAdmin} />
-              ))}
-            </ul>
-          ) : (
-            <p className="muted dash-aside">Completed tasks will collect here.</p>
-          )}
+          <FinishedList loading={finished.isPending} tasks={finished.data?.items ?? []} showAssignee={isAdmin} />
         </section>
       </div>
     </div>
   )
 }
 
-function Tally({ summary }: { summary: DashboardSummary }) {
+type TaskListProps = Readonly<{ loading: boolean; tasks: Task[]; showAssignee: boolean }>
+
+function UpNextList({ loading, tasks, showAssignee }: TaskListProps) {
+  if (loading) return <Loading />
+  if (tasks.length === 0) {
+    return (
+      <EmptyState
+        title="A clear page."
+        action={
+          <Link to="/tasks/new" className="btn">
+            Write the first entry
+          </Link>
+        }
+      >
+        Nothing is waiting on you right now.
+      </EmptyState>
+    )
+  }
+  return (
+    <ul className="ledger">
+      {tasks.map((task) => (
+        <LedgerRow key={task.id} task={task} showAssignee={showAssignee} />
+      ))}
+    </ul>
+  )
+}
+
+function FinishedList({ loading, tasks, showAssignee }: TaskListProps) {
+  if (loading) return <Loading />
+  if (tasks.length === 0) return <p className="muted dash-aside">Completed tasks will collect here.</p>
+  return (
+    <ul className="ledger ledger--done">
+      {tasks.map((task) => (
+        <LedgerRow key={task.id} task={task} showAssignee={showAssignee} />
+      ))}
+    </ul>
+  )
+}
+
+function Tally({ summary }: Readonly<{ summary: DashboardSummary }>) {
   const { total } = summary
   const share = (count: number) => (total === 0 ? 0 : Math.round((count / total) * 100))
   const columns = [

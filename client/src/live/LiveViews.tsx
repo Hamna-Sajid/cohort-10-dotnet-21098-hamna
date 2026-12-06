@@ -9,18 +9,18 @@ const STATUS_TEXT: Record<LiveStatus, { label: string; title: string }> = {
   offline: { label: 'Offline', title: 'Live updates are paused. Refresh to see the latest.' },
 }
 
-export function LiveIndicator({ status }: { status: LiveStatus }) {
+export function LiveIndicator({ status }: Readonly<{ status: LiveStatus }>) {
   const { label, title } = STATUS_TEXT[status]
   return (
-    <span className={`live live--${status}`} title={title} role="status">
+    <output className={`live live--${status}`} title={title}>
       <i aria-hidden="true" />
       {label}
-    </span>
+    </output>
   )
 }
 
 /** Small "dispatch" slips in the corner announcing changes made by other people. */
-export function LiveNotices({ notices, onDismiss }: { notices: LiveNotice[]; onDismiss: (id: number) => void }) {
+export function LiveNotices({ notices, onDismiss }: Readonly<{ notices: LiveNotice[]; onDismiss: (id: number) => void }>) {
   return (
     <section className="dispatches" aria-live="polite" aria-label="Live updates">
       {notices.map((notice) => (

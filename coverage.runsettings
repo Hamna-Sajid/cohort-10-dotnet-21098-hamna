@@ -9,7 +9,8 @@
           <Include>[TaskManager.*]*</Include>
           <Exclude>[TaskManager.Tests]*</Exclude>
           <ExcludeByFile>**/Migrations/*.cs,**/obj/**/*.cs</ExcludeByFile>
-          <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <!-- Not CompilerGenerated: async methods and top-level Program.cs compile into such types. -->
+          <ExcludeByAttribute>ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
           <SkipAutoProps>true</SkipAutoProps>
         </Configuration>
       </DataCollector>

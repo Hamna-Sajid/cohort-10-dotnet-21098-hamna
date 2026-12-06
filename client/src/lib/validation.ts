@@ -8,6 +8,12 @@ export function passwordProblems(password: string): string[] {
   return problems
 }
 
+/** Something@domain.tld with no spaces: a sanity check, the server has the final say. */
 export function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+  const email = value.trim()
+  const at = email.indexOf('@')
+  if (at < 1 || at !== email.lastIndexOf('@') || /\s/.test(email)) return false
+  const domain = email.slice(at + 1)
+  const dot = domain.lastIndexOf('.')
+  return dot > 0 && dot < domain.length - 1
 }

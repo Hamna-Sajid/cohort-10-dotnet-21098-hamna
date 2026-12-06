@@ -70,6 +70,62 @@ export function TaskListPage() {
   const sortValue = `${query.sortBy}:${query.sortDescending ? 'desc' : 'asc'}`
   const filtered = hasActiveFilters(query)
 
+  function renderResults() {
+    if (tasks.isPending) return <Loading label="Fetching cards" />
+    if (tasks.isError) return <ErrorNotice error={tasks.error} />
+    if (tasks.data.items.length === 0 && filtered) {
+      return (
+        <EmptyState
+          title="No cards match."
+          action={
+            <button type="button" className="btn" onClick={clearFilters}>
+              Clear filters
+            </button>
+          }
+        >
+          Try a different word or loosen a filter.
+        </EmptyState>
+      )
+    }
+    if (tasks.data.items.length === 0) {
+      return (
+        <EmptyState
+          title="Nothing written down yet."
+          action={
+            <Link to="/tasks/new" className="btn btn--primary">
+              Write the first entry
+            </Link>
+          }
+        >
+          Your tasks will appear here as index cards.
+        </EmptyState>
+      )
+    }
+    return (
+      <>
+        {/* role="list" restores list semantics that Safari drops when list-style is none. */}
+        <ul className="card-grid" role="list" /* NOSONAR */>
+          {tasks.data.items.map((task, index) => (
+            <li key={task.id} style={{ listStyle: 'none' }}>
+              <TaskCard
+                task={task}
+                index={index}
+                showAssignee={isAdmin}
+                onStatusChange={handleStatusChange}
+                busy={setStatus.isPending && setStatus.variables?.id === task.id}
+              />
+            </li>
+          ))}
+        </ul>
+        <Pagination
+          page={tasks.data.page}
+          totalPages={tasks.data.totalPages}
+          onPageChange={(page) => update({ page: page > 1 ? String(page) : undefined }, false)}
+        />
+      </>
+    )
+  }
+
   return (
     <div className="page">
       <header className="page-head">
@@ -194,7 +250,7 @@ export function TaskListPage() {
               checked={query.overdue === true}
               onChange={(e) => update({ overdue: e.target.checked ? 'true' : undefined })}
             />
-            Overdue only
+            <span>Overdue only</span>
           </label>
         </div>
       </section>
@@ -213,62 +269,13 @@ export function TaskListPage() {
 
       {setStatus.isError && <ErrorNotice error={setStatus.error} />}
 
-      {tasks.isPending ? (
-        <Loading label="Fetching cards" />
-      ) : tasks.isError ? (
-        <ErrorNotice error={tasks.error} />
-      ) : tasks.data.items.length === 0 ? (
-        filtered ? (
-          <EmptyState
-            title="No cards match."
-            action={
-              <button type="button" className="btn" onClick={clearFilters}>
-                Clear filters
-              </button>
-            }
-          >
-            Try a different word or loosen a filter.
-          </EmptyState>
-        ) : (
-          <EmptyState
-            title="Nothing written down yet."
-            action={
-              <Link to="/tasks/new" className="btn btn--primary">
-                Write the first entry
-              </Link>
-            }
-          >
-            Your tasks will appear here as index cards.
-          </EmptyState>
-        )
-      ) : (
-        <>
-          <ul className="card-grid" role="list">
-            {tasks.data.items.map((task, index) => (
-              <li key={task.id} style={{ listStyle: 'none' }}>
-                <TaskCard
-                  task={task}
-                  index={index}
-                  showAssignee={isAdmin}
-                  onStatusChange={handleStatusChange}
-                  busy={setStatus.isPending && setStatus.variables?.id === task.id}
-                />
-              </li>
-            ))}
-          </ul>
-          <Pagination
-            page={tasks.data.page}
-            totalPages={tasks.data.totalPages}
-            onPageChange={(page) => update({ page: page > 1 ? String(page) : undefined }, false)}
-          />
-        </>
-      )}
+      {renderResults()}
     </div>
   )
 }
 
 /** Downloads the tasks matching the current filters, in the current order. */
-function ExportControls({ query }: { query: TaskQuery }) {
+function ExportControls({ query }: Readonly<{ query: TaskQuery }>) {
   const [busy, setBusy] = useState<ExportFormat>()
   const [error, setError] = useState<unknown>()
 
@@ -286,7 +293,7 @@ function ExportControls({ query }: { query: TaskQuery }) {
   }
 
   return (
-    <div className="export" role="group" aria-label="Export these tasks">
+    <fieldset className="export" aria-label="Export these tasks">
       <span className="export__label">Export</span>
       {(['csv', 'json'] as const).map((format) => (
         <button
@@ -305,6 +312,6 @@ function ExportControls({ query }: { query: TaskQuery }) {
           {error instanceof Error ? error.message : 'Export failed.'}
         </span>
       )}
-    </div>
+    </fieldset>
   )
 }

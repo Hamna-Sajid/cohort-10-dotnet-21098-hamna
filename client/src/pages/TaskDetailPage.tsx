@@ -44,7 +44,7 @@ export function TaskDetailPage() {
   async function handleDelete() {
     try {
       await remove.mutateAsync(t.id)
-      navigate('/tasks', { replace: true })
+      void navigate('/tasks', { replace: true })
     } catch {
       // Shown from remove.error below; stay on the card so the user can retry.
     }
@@ -146,7 +146,7 @@ export function TaskDetailPage() {
               Edit
             </Link>
             {confirming ? (
-              <span className="detail__confirm" role="group" aria-label="Confirm delete">
+              <fieldset className="detail__confirm" aria-label="Confirm delete">
                 <span className="mono">Delete for good?</span>
                 <button type="button" className="btn btn--danger" onClick={handleDelete} disabled={remove.isPending}>
                   {remove.isPending ? 'Deleting…' : 'Yes, delete'}
@@ -154,7 +154,7 @@ export function TaskDetailPage() {
                 <button type="button" className="btn btn--ghost" onClick={() => setConfirming(false)}>
                   Keep
                 </button>
-              </span>
+              </fieldset>
             ) : (
               <button type="button" className="btn btn--danger" onClick={() => setConfirming(true)}>
                 Delete

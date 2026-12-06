@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
@@ -28,7 +28,7 @@ export function RegisterPage() {
     confirm: mismatch ? 'Passwords do not match.' : undefined,
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setTouched(true)
     setError(null)
@@ -39,7 +39,7 @@ export function RegisterPage() {
     setSubmitting(true)
     try {
       await register({ fullName: fullName.trim(), email: email.trim(), password })
-      navigate('/', { replace: true })
+      void navigate('/', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, 'Sign up failed.'))
       setSubmitting(false)

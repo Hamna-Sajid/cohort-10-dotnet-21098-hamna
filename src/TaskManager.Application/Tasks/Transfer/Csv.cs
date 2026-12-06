@@ -41,65 +41,78 @@ public static class Csv
     {
         ArgumentNullException.ThrowIfNull(reader);
 
-        var records = new List<CsvRow>();
-        var cells = new List<string>();
-        var cell = new StringBuilder();
-        var inQuotes = false;
-        var line = 1;
-        var recordLine = 1;
+        var records = new CsvReader(reader).ReadAll();
+        return records.Count == 0
+            ? ([], [])
+            : (records[0].Cells, records.Skip(1).ToList());
+    }
 
-        void EndCell()
-        {
-            cells.Add(cell.ToString());
-            cell.Clear();
-        }
+    /// <summary>Character-by-character RFC 4180 state machine.</summary>
+    private sealed class CsvReader(TextReader reader)
+    {
+        private readonly List<CsvRow> _records = [];
+        private readonly List<string> _cells = [];
+        private readonly StringBuilder _cell = new();
+        private bool _inQuotes;
+        private int _line = 1;
+        private int _recordLine = 1;
 
-        void EndRecord()
+        public List<CsvRow> ReadAll()
         {
-            EndCell();
-            if (cells.Count > 1 || cells[0].Length > 0)
+            int c;
+            while ((c = reader.Read()) != -1)
             {
-                records.Add(new CsvRow(recordLine, cells.ToArray()));
-            }
-
-            cells.Clear();
-        }
-
-        int c;
-        while ((c = reader.Read()) != -1)
-        {
-            var ch = (char)c;
-            if (inQuotes)
-            {
-                if (ch == '"')
+                if (_inQuotes)
                 {
-                    if (reader.Peek() == '"')
-                    {
-                        reader.Read();
-                        cell.Append('"');
-                    }
-                    else
-                    {
-                        inQuotes = false;
-                    }
+                    ReadQuoted((char)c);
                 }
                 else
                 {
-                    if (ch == '\n')
-                    {
-                        line++;
-                    }
-
-                    cell.Append(ch);
+                    ReadPlain((char)c);
                 }
-
-                continue;
             }
 
+            if (_inQuotes)
+            {
+                throw new FormatException($"A quoted value starting on line {_recordLine} is never closed.");
+            }
+
+            if (_cell.Length > 0 || _cells.Count > 0)
+            {
+                EndRecord();
+            }
+
+            return _records;
+        }
+
+        private void ReadQuoted(char ch)
+        {
+            if (ch != '"')
+            {
+                if (ch == '\n')
+                {
+                    _line++;
+                }
+
+                _cell.Append(ch);
+            }
+            else if (reader.Peek() == '"')
+            {
+                reader.Read(); // "" inside quotes is a literal quote
+                _cell.Append('"');
+            }
+            else
+            {
+                _inQuotes = false;
+            }
+        }
+
+        private void ReadPlain(char ch)
+        {
             switch (ch)
             {
-                case '"' when cell.Length == 0:
-                    inQuotes = true;
+                case '"' when _cell.Length == 0:
+                    _inQuotes = true;
                     break;
                 case ',':
                     EndCell();
@@ -108,28 +121,31 @@ public static class Csv
                     break; // CRLF: the \n ends the record
                 case '\n':
                     EndRecord();
-                    line++;
-                    recordLine = line;
+                    _line++;
+                    _recordLine = _line;
                     break;
                 default:
-                    cell.Append(ch);
+                    _cell.Append(ch);
                     break;
             }
         }
 
-        if (inQuotes)
+        private void EndCell()
         {
-            throw new FormatException($"A quoted value starting on line {recordLine} is never closed.");
+            _cells.Add(_cell.ToString());
+            _cell.Clear();
         }
 
-        if (cell.Length > 0 || cells.Count > 0)
+        private void EndRecord()
         {
-            EndRecord();
-        }
+            EndCell();
+            if (_cells.Count > 1 || _cells[0].Length > 0)
+            {
+                _records.Add(new CsvRow(_recordLine, [.. _cells]));
+            }
 
-        return records.Count == 0
-            ? ([], [])
-            : (records[0].Cells, records.Skip(1).ToList());
+            _cells.Clear();
+        }
     }
 
     private static void AppendLine(StringBuilder builder, IReadOnlyList<string?> cells)

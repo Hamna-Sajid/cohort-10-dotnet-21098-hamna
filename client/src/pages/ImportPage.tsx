@@ -134,12 +134,12 @@ export function ImportPage() {
           </div>
 
           {importTasks.isSuccess && (
-            <div className="import__done" role="status">
-              <p className="import__count">{pluralize(importTasks.data.imported, 'task')} filed.</p>
+            <output className="import__done">
+              <span className="import__count">{pluralize(importTasks.data.imported, 'task')} filed.</span>
               <Link to="/tasks" className="link">
                 See them in the ledger →
               </Link>
-            </div>
+            </output>
           )}
 
           {rowErrors.length > 0 && (
@@ -168,11 +168,7 @@ export function ImportPage() {
               <div key={c.name}>
                 <dt>{c.name}</dt>
                 <dd>
-                  {c.name === 'AssignedTo'
-                    ? isAdmin
-                      ? 'Email of any user. Empty means you.'
-                      : 'Leave empty (or use your own email): tasks you import are yours.'
-                    : c.note}
+                  {c.name === 'AssignedTo' ? assignedToNote(isAdmin) : c.note}
                 </dd>
               </div>
             ))}
@@ -188,4 +184,10 @@ export function ImportPage() {
       </div>
     </div>
   )
+}
+
+function assignedToNote(isAdmin: boolean) {
+  return isAdmin
+    ? 'Email of any user. Empty means you.'
+    : 'Leave empty (or use your own email): tasks you import are yours.'
 }

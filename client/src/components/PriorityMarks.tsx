@@ -1,7 +1,7 @@
 import type { TaskPriority } from '../api/types'
 import { PRIORITY_LEVEL } from '../lib/format'
 
-export function PriorityMarks({ priority, showLabel = true }: { priority: TaskPriority; showLabel?: boolean }) {
+export function PriorityMarks({ priority, showLabel = true }: Readonly<{ priority: TaskPriority; showLabel?: boolean }>) {
   const level = PRIORITY_LEVEL[priority]
   return (
     <span className={`marks marks--${priority}`} role="img" aria-label={`${priority} priority`}>

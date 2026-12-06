@@ -92,12 +92,23 @@ public sealed partial class AuthService(
         }
 
         var errors = result.Errors
-            .GroupBy(e => e.Code.StartsWith("Password", StringComparison.Ordinal) ? "Password"
-                : e.Code.Contains("Email", StringComparison.Ordinal) || e.Code.Contains("UserName", StringComparison.Ordinal) ? "Email"
-                : "General")
+            .GroupBy(e => FieldFor(e.Code))
             .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
 
         throw new ValidationException(errors);
+    }
+
+    /// <summary>Which form field an Identity error code belongs to.</summary>
+    private static string FieldFor(string code)
+    {
+        if (code.StartsWith("Password", StringComparison.Ordinal))
+        {
+            return "Password";
+        }
+
+        return code.Contains("Email", StringComparison.Ordinal) || code.Contains("UserName", StringComparison.Ordinal)
+            ? "Email"
+            : "General";
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} registered")]
