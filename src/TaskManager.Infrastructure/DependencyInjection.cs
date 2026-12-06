@@ -32,6 +32,7 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+        services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
         services.AddIdentityCore<ApplicationUser>(IdentitySetup.ConfigureOptions)
             .AddRoles<IdentityRole<Guid>>()

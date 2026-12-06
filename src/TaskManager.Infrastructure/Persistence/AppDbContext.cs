@@ -2,13 +2,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using TaskManager.Application.Common.Interfaces;
 using TaskManager.Domain.Entities;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Infrastructure.Persistence;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IApplicationDbContext
 {
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<Category> Categories => Set<Category>();
