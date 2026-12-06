@@ -1,0 +1,129 @@
+/** A failed API call, carrying the ProblemDetails message and any per-field errors. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly fieldErrors: Record<string, string[]>
+
+  constructor(status: number, message: string, fieldErrors: Record<string, string[]> = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.fieldErrors = fieldErrors
+  }
+
+  /** First error for a field (keys are camelCase, e.g. "title", "assignedToId"). */
+  field(name: string): string | undefined {
+    return this.fieldErrors[name]?.[0]
+  }
+}
+
+interface ApiHooks {
+  getToken: () => string | null
+  onUnauthorized: () => void
+}
+
+let hooks: ApiHooks = { getToken: () => null, onUnauthorized: () => {} }
+
+/** Called once by the auth provider so requests carry the token and expired sessions end cleanly. */
+export function configureApi(next: ApiHooks): void {
+  hooks = next
+}
+
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+export async function request<T>(
+  path: string,
+  options: { method?: Method; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const { method = 'GET', body, signal } = options
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  const token = hooks.getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
+  }
+
+  if (response.status === 401 && token) hooks.onUnauthorized()
+  if (!response.ok) throw await toApiError(response)
+  if (response.status === 204) return undefined as T
+
+  return (await response.json()) as T
+}
+
+/** Builds a query string, skipping empty values. */
+export function toQueryString(params: object): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue
+    search.set(key, String(value))
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+interface ProblemDetails {
+  title?: string
+  detail?: string
+  errors?: Record<string, string[]>
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let problem: ProblemDetails | undefined
+  try {
+    problem = (await response.json()) as ProblemDetails
+  } catch {
+    problem = undefined
+  }
+
+  const fieldErrors = normalizeFieldErrors(problem?.errors)
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0
+  const message =
+    (hasFieldErrors && response.status === 400 ? 'Please fix the highlighted fields.' : undefined) ??
+    problem?.detail ??
+    defaultMessage(response.status, problem?.title)
+
+  return new ApiError(response.status, message, fieldErrors)
+}
+
+/** "Title" -> "title", "$.priority" -> "priority", "AssignedToId" -> "assignedToId". */
+export function normalizeFieldErrors(errors: Record<string, string[]> | undefined): Record<string, string[]> {
+  const result: Record<string, string[]> = {}
+  if (!errors) return result
+
+  for (const [rawKey, messages] of Object.entries(errors)) {
+    const key = rawKey.replace(/^\$\./, '')
+    const name = key ? key.charAt(0).toLowerCase() + key.slice(1) : 'form'
+    // JSON conversion errors are technical; show a friendlier sentence.
+    const friendly = rawKey.startsWith('$.') ? ['This value is not valid.'] : messages
+    result[name] = [...(result[name] ?? []), ...friendly]
+  }
+  return result
+}
+
+function defaultMessage(status: number, title?: string): string {
+  switch (status) {
+    case 401:
+      return 'Your session has ended. Please sign in again.'
+    case 403:
+      return 'You do not have permission to do that.'
+    case 404:
+      return 'We could not find what you were looking for.'
+    case 429:
+      return 'Too many attempts. Wait a minute and try again.'
+    default:
+      return status >= 500 ? 'Something went wrong on our side. Please try again.' : (title ?? 'Request failed.')
+  }
+}

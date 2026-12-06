@@ -13,6 +13,7 @@ Serilog logging, xUnit tests, and a React frontend.
 | `src/TaskManager.Infrastructure` | EF Core `AppDbContext`, entity configurations, migrations, seed data. |
 | `src/TaskManager.Api` | ASP.NET Core host: controllers, Serilog, global exception handling, OpenAPI. |
 | `tests/TaskManager.Tests` | xUnit tests. |
+| `client` | React + TypeScript frontend ("Ledger"), built with Vite. |
 
 ## Running locally
 
@@ -40,7 +41,14 @@ Prerequisites: .NET 10 SDK, Docker Desktop.
    - In Development, pending migrations are applied on startup.
    - API reference UI: http://localhost:5006/scalar
    - Health check (includes the database): http://localhost:5006/health
-5. **Run the tests**: `dotnet test`
+5. **Run the frontend** (Node 20+), in a second terminal:
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+   Open http://localhost:5173. The dev server proxies `/api` to the API on port 5006, so no CORS setup is needed.
+6. **Run the tests**: `dotnet test` for the API, `npm test` in `client/` for the frontend.
 
 ## Authentication and roles
 
@@ -77,6 +85,21 @@ Assignment rule: a user's new task is always assigned to themselves (naming anyo
 Enums are sent and returned as strings. All timestamps are UTC (ISO 8601 with `Z`).
 
 To call protected endpoints from the Scalar UI, log in, copy `accessToken`, and paste it into the Bearer auth field.
+
+## Frontend
+
+The UI is designed as an editorial "ledger": warm paper, a Fraunces serif for headings, IBM Plex Sans for the interface and IBM Plex Mono for dates and metadata. Tasks are index cards edged in their category colour. Fonts are bundled through Fontsource, so nothing loads from external CDNs.
+
+| Screen | Route | What it does |
+| --- | --- | --- |
+| Sign in / Sign up | `/login`, `/register` | Authentication; password rules checked before submitting; redirects to the overview |
+| Overview (dashboard) | `/` | Pending / in progress / completed counts (all tasks for admins), overdue and due-this-week, up next, recently completed |
+| Task list | `/tasks` | Cards with search, status, priority, category, assignee (admin), overdue and sort filters; filters live in the URL; click a status stamp to advance it |
+| Task detail | `/tasks/:id` | All fields, quick status change, edit, delete with confirmation |
+| New / edit task | `/tasks/new`, `/tasks/:id/edit` | Title, notes, category, priority, status, due date; admins also choose the assignee |
+| Profile | `/profile` | User details, role, counts, sign out |
+
+Useful scripts in `client/`: `npm run dev`, `npm run build`, `npm test`, `npm run coverage`, `npm run lint`.
 
 ## Database migrations (code-first)
 
