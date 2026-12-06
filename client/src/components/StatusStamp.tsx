@@ -8,7 +8,7 @@ interface Props {
   disabled?: boolean
 }
 
-export function StatusStamp({ status, onAdvance, disabled }: Props) {
+export function StatusStamp({ status, onAdvance, disabled }: Readonly<Props>) {
   const className = `stamp stamp--${status}`
 
   if (!onAdvance) {

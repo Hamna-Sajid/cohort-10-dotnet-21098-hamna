@@ -14,7 +14,7 @@ interface Props {
   busy?: boolean
 }
 
-export function TaskCard({ task, index = 0, showAssignee = false, onStatusChange, busy }: Props) {
+export function TaskCard({ task, index = 0, showAssignee = false, onStatusChange, busy }: Readonly<Props>) {
   const done = task.status === 'Completed'
   const style = { '--cat': task.category?.color, '--i': index } as CSSProperties
 

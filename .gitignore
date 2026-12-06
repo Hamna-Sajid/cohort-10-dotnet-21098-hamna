@@ -483,3 +483,7 @@ $RECYCLE.BIN/
 
 # Serilog file output
 logs/
+
+# SonarQube scanner work folders
+.sonarqube/
+.scannerwork/

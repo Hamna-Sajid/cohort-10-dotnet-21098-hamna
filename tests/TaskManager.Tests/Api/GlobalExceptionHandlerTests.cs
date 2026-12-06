@@ -48,7 +48,8 @@ public class GlobalExceptionHandlerTests
     };
 
     [Theory]
-    [MemberData(nameof(StatusCases))]
+    // Exceptions are not serializable, so let the runner show these as one test.
+    [MemberData(nameof(StatusCases), DisableDiscoveryEnumeration = true)]
     public async Task Maps_exception_type_to_status_code(Exception exception, int expectedStatus)
     {
         var (status, body) = await HandleAsync(exception);

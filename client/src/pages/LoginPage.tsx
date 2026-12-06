@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
@@ -17,13 +17,13 @@ export function LoginPage() {
   const [error, setError] = useState<ApiError | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setError(null)
     try {
       await login({ email: email.trim(), password })
-      navigate(from, { replace: true })
+      void navigate(from, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, 'Sign in failed.'))
       setSubmitting(false)

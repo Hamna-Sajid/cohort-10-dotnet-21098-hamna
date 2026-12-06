@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useState, type CSSProperties, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useCategories, useCreateTask, useTask, useUpdateTask, useUsers } from '../api/hooks'
@@ -49,7 +49,7 @@ function initialInput(task: Task | undefined, currentUserId: string | undefined)
   }
 }
 
-function TaskForm({ task }: { task: Task | undefined }) {
+function TaskForm({ task }: Readonly<{ task: Task | undefined }>) {
   const editing = Boolean(task)
   useDocumentTitle(editing ? 'Edit entry' : 'New entry')
   const navigate = useNavigate()
@@ -66,7 +66,9 @@ function TaskForm({ task }: { task: Task | undefined }) {
 
   const set = <K extends keyof TaskInput>(key: K, value: TaskInput[K]) => setInput((prev) => ({ ...prev, [key]: value }))
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const submitLabel = editing ? 'Save changes' : 'Add to ledger'
+
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const title = input.title.trim()
     if (!title) {
@@ -85,7 +87,7 @@ function TaskForm({ task }: { task: Task | undefined }) {
 
     try {
       const saved = await mutation.mutateAsync(payload)
-      navigate(`/tasks/${saved.id}`, { replace: editing })
+      void navigate(`/tasks/${saved.id}`, { replace: editing })
     } catch {
       // Errors are rendered from mutation.error below.
     }
@@ -109,7 +111,6 @@ function TaskForm({ task }: { task: Task | undefined }) {
               maxLength={TITLE_MAX}
               value={input.title}
               onChange={(e) => set('title', e.target.value)}
-              autoFocus={!editing}
             />
           )}
         </Field>
@@ -239,7 +240,7 @@ function TaskForm({ task }: { task: Task | undefined }) {
 
         <div className="entry-form__actions">
           <button type="submit" className="btn btn--primary" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Saving…' : editing ? 'Save changes' : 'Add to ledger'}
+            {mutation.isPending ? 'Saving…' : submitLabel}
           </button>
           <Link to={task ? `/tasks/${task.id}` : '/tasks'} className="btn btn--ghost">
             Cancel

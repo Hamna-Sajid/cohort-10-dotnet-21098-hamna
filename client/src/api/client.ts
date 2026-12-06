@@ -48,6 +48,12 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
+/** FormData goes as-is (the browser sets multipart/form-data); anything else as JSON. */
+function serialize(body: unknown): BodyInit | undefined {
+  if (body === undefined || body instanceof FormData) return body
+  return JSON.stringify(body)
+}
+
 /** Sends a request with the token and turns failures into ApiError. */
 async function send(path: string, { method = 'GET', body, signal }: RequestOptions, accept: string): Promise<Response> {
   const isForm = body instanceof FormData
@@ -63,7 +69,7 @@ async function send(path: string, { method = 'GET', body, signal }: RequestOptio
     response = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      body: serialize(body),
       signal,
     })
   } catch (error) {

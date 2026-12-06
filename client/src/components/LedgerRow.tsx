@@ -6,7 +6,7 @@ import { PriorityMarks } from './PriorityMarks'
 import { LateStamp, StatusStamp } from './StatusStamp'
 
 /** A compact, ruled row, like a line in an accounts book. */
-export function LedgerRow({ task, showAssignee = false }: { task: Task; showAssignee?: boolean }) {
+export function LedgerRow({ task, showAssignee = false }: Readonly<{ task: Task; showAssignee?: boolean }>) {
   const due = task.dueDate ? new Date(task.dueDate) : null
 
   return (

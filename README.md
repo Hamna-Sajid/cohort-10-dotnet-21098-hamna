@@ -144,6 +144,38 @@ dotnet test --settings coverage.runsettings --results-directory TestResults   # 
 cd client && npm run coverage                                                 # client/coverage/lcov.info
 ```
 
+## Code quality (SonarQube)
+
+SonarQube Community Build runs locally in Docker next to SQL Server, under the compose profile `quality`. It is served on port **9100**, because 9000 is often taken by Hadoop or MinIO. Set `SONAR_PORT` in `.env` to use another port. The scripts need PowerShell, Docker and Node.
+
+```powershell
+docker compose --profile quality up -d     # SQL Server + SonarQube (needs about 2 GB of memory)
+./scripts/sonar-setup.ps1                  # once; safe to re-run
+./scripts/sonar-analyze.ps1                # tests with coverage, then analysis of both projects
+./scripts/sonar-analyze.ps1 -Target api    # or just one: api | client
+```
+
+**`sonar-setup.ps1`**
+- Replaces the default `admin/admin` login with a generated password, saved as `SONAR_ADMIN_PASSWORD` in the git-ignored `.env`.
+- Creates two projects, `taskmanager-api` and `taskmanager-client`.
+- Creates an analysis token, stored in `.env` as `SONAR_TOKEN`.
+- Sets up the quality profiles and the quality gate described below.
+
+**`sonar-analyze.ps1`**
+- Runs the backend through `dotnet-sonarscanner`, a local tool listed in `dotnet-tools.json`. It builds, runs the tests with `coverage.runsettings`, and sends OpenCover coverage.
+- Runs the frontend through `@sonar/scan`, using `client/sonar-project.properties` and the lcov output of `npm run coverage`.
+- Waits for each quality gate and fails if a gate fails.
+
+Open http://localhost:9100 and sign in as `admin` with the password from `.env` to browse the results.
+
+| Setting | Value |
+|---|---|
+| Quality profiles | `TaskManager` for C#, TypeScript, JavaScript and CSS, each extending *Sonar way comprehensive*. The server default, *Sonar way core*, leaves out most maintainability rules. |
+| Quality gate `TaskManager` | On overall code: coverage ≥ 80%, duplication ≤ 3%, reliability, security and maintainability ratings all A, and 100% of security hotspots reviewed |
+| Excluded | EF Core migrations; test files are analysed as tests, not sources |
+
+The one deliberate `NOSONAR` is `role="list"` on the task card grid. It looks redundant, but Safari drops list semantics from a `<ul>` styled with `list-style: none`, and the role restores them.
+
 ## Database migrations (code-first)
 
 ```bash

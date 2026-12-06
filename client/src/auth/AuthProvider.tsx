@@ -6,7 +6,7 @@ import type { LoginInput, RegisterInput } from '../api/types'
 import { AuthContext, type AuthContextValue } from './context'
 import { fromAuthResponse, loadSession, saveSession, type Session } from './session'
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const queryClient = useQueryClient()
   const [session, setSession] = useState<Session | null>(() => {
     // Hand the token to the API client before any child renders: children start their
