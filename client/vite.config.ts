@@ -12,6 +12,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
+      // SignalR: negotiate over HTTP, then upgrade to a WebSocket.
+      '/hubs': { target: apiTarget, changeOrigin: true, ws: true },
     },
   },
   test: {
