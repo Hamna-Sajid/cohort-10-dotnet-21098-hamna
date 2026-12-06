@@ -42,6 +42,8 @@ public class GlobalExceptionHandlerTests
         { new ForbiddenException(), StatusCodes.Status403Forbidden },
         { new ConflictException("Duplicate"), StatusCodes.Status409Conflict },
         { new ValidationException("Title", "Required"), StatusCodes.Status400BadRequest },
+        { new UnauthorizedAccessException(), StatusCodes.Status401Unauthorized },
+        { new OperationCanceledException(), StatusCodes.Status499ClientClosedRequest },
         { new InvalidOperationException(), StatusCodes.Status500InternalServerError },
     };
 

@@ -7,7 +7,6 @@ namespace TaskManager.Api.Controllers;
 
 [ApiController]
 [Route("api/categories")]
-[Produces("application/json")]
 public sealed class CategoriesController(ICategoryService categoryService) : ControllerBase
 {
     [HttpGet]

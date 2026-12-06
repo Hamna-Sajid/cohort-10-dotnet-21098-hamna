@@ -10,7 +10,6 @@ namespace TaskManager.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-[Produces("application/json")]
 public sealed class AuthController(IAuthService authService, IUserService userService, ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>Creates a regular user account and returns an access token.</summary>

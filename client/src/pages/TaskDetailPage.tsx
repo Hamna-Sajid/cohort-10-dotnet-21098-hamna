@@ -42,8 +42,12 @@ export function TaskDetailPage() {
   const accent = { '--cat': t.category?.color ?? 'var(--ink-3)' } as CSSProperties
 
   async function handleDelete() {
-    await remove.mutateAsync(t.id)
-    navigate('/tasks', { replace: true })
+    try {
+      await remove.mutateAsync(t.id)
+      navigate('/tasks', { replace: true })
+    } catch {
+      // Shown from remove.error below; stay on the card so the user can retry.
+    }
   }
 
   return (

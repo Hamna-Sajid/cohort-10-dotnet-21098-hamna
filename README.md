@@ -12,7 +12,7 @@ Serilog logging, xUnit tests, and a React frontend.
 | `src/TaskManager.Application` | Use-case logic and application exceptions (`NotFoundException`, `ValidationException`, ...). |
 | `src/TaskManager.Infrastructure` | EF Core `AppDbContext`, entity configurations, migrations, seed data. |
 | `src/TaskManager.Api` | ASP.NET Core host: controllers, Serilog, global exception handling, OpenAPI. |
-| `tests/TaskManager.Tests` | xUnit tests. |
+| `tests/TaskManager.Tests` | xUnit unit and API integration tests (see Testing). |
 | `client` | React + TypeScript frontend ("Ledger"), built with Vite. |
 
 ## Running locally
@@ -100,6 +100,29 @@ The UI is designed as an editorial "ledger": warm paper, a Fraunces serif for he
 | Profile | `/profile` | User details, role, counts, sign out |
 
 Useful scripts in `client/`: `npm run dev`, `npm run build`, `npm test`, `npm run coverage`, `npm run lint`.
+
+## Testing
+
+Neither suite needs Docker or a running database.
+
+**Backend** (`tests/TaskManager.Tests`, xUnit):
+
+| Folder | What it covers |
+|---|---|
+| `Application/` | Services against an in-memory database: auth, task rules (visibility, assignment, filters, sorting, paging), categories, dashboard counts |
+| `Infrastructure/` | Audit timestamps, JWT issuing, default-admin seeding with real ASP.NET Identity |
+| `Api/` | The real HTTP pipeline via `WebApplicationFactory`: routing, JWT auth, role checks, model validation, ProblemDetails errors, JSON enum handling, rate limiting |
+
+The API tests start the actual `Program` in a `Testing` environment and swap SQL Server for an in-memory database. They create users and tokens directly, so they never trip the login rate limit (`RateLimiting:AuthPermitLimit`, 10 per minute by default).
+
+**Frontend** (`client/`, Vitest + Testing Library): helpers, components and every page. Page tests render the whole app, with its router, React Query and auth provider, against an in-memory fake of the API (`src/test/fakeApi.ts`). Like the real API, the fake rejects requests that have no bearer token.
+
+**Coverage** (both formats are what SonarQube reads):
+
+```bash
+dotnet test --settings coverage.runsettings --results-directory TestResults   # OpenCover + Cobertura XML
+cd client && npm run coverage                                                 # client/coverage/lcov.info
+```
 
 ## Database migrations (code-first)
 

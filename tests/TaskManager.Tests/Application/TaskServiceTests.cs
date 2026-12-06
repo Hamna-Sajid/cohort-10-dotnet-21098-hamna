@@ -353,4 +353,71 @@ public class TaskServiceTests
         Assert.Equal(5, page2.TotalCount);
         Assert.Equal(3, page2.TotalPages);
     }
+
+    [Fact]
+    public async Task Sorting_by_status_follows_the_workflow_not_the_alphabet()
+    {
+        await using var host = new TaskTestHost();
+        await host.CreateAsync("Done", status: TaskItemStatus.Completed);
+        await host.CreateAsync("Todo", status: TaskItemStatus.Pending);
+        await host.CreateAsync("Doing", status: TaskItemStatus.InProgress);
+
+        var result = await host.Tasks.GetTasksAsync(new TaskQuery { SortBy = TaskSortField.Status, SortDescending = false });
+
+        Assert.Equal(["Todo", "Doing", "Done"], result.Items.Select(t => t.Title));
+    }
+
+    [Fact]
+    public async Task Sorting_by_title_is_alphabetical()
+    {
+        await using var host = new TaskTestHost();
+        await host.CreateAsync("Bravo");
+        await host.CreateAsync("Charlie");
+        await host.CreateAsync("Alpha");
+
+        var result = await host.Tasks.GetTasksAsync(new TaskQuery { SortBy = TaskSortField.Title, SortDescending = false });
+
+        Assert.Equal(["Alpha", "Bravo", "Charlie"], result.Items.Select(t => t.Title));
+    }
+
+    [Fact]
+    public async Task Sorting_by_updated_at_puts_recently_edited_tasks_first()
+    {
+        await using var host = new TaskTestHost();
+        var old = await host.CreateAsync("Old but just edited");
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await host.CreateAsync("Newer, untouched");
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await host.Tasks.UpdateStatusAsync(old.Id, new UpdateTaskStatusRequest(TaskItemStatus.InProgress));
+
+        var result = await host.Tasks.GetTasksAsync(new TaskQuery { SortBy = TaskSortField.UpdatedAt, SortDescending = true });
+
+        Assert.Equal(["Old but just edited", "Newer, untouched"], result.Items.Select(t => t.Title));
+    }
+
+    [Fact]
+    public async Task Sorting_by_due_date_descending_still_puts_tasks_without_due_date_last()
+    {
+        await using var host = new TaskTestHost();
+        var day = TaskTestHost.Start.UtcDateTime;
+        await host.CreateAsync("None");
+        await host.CreateAsync("Sooner", dueDate: day.AddDays(1));
+        await host.CreateAsync("Later", dueDate: day.AddDays(5));
+
+        var result = await host.Tasks.GetTasksAsync(new TaskQuery { SortBy = TaskSortField.DueDate, SortDescending = true });
+
+        Assert.Equal(["Later", "Sooner", "None"], result.Items.Select(t => t.Title));
+    }
+
+    [Fact]
+    public async Task Local_due_dates_are_converted_to_utc()
+    {
+        await using var host = new TaskTestHost();
+        var local = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Local);
+
+        var task = await host.CreateAsync("Local time", dueDate: local);
+
+        Assert.Equal(DateTimeKind.Utc, task.DueDate?.Kind);
+        Assert.Equal(local.ToUniversalTime(), task.DueDate);
+    }
 }
