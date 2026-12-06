@@ -100,3 +100,9 @@ export interface LoginInput {
 export interface RegisterInput extends LoginInput {
   fullName: string
 }
+
+export type ExportFormat = 'csv' | 'json'
+
+export interface ImportResult {
+  imported: number
+}

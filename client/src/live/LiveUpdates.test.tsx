@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks())
 const notices = () => screen.getByRole('region', { name: 'Live updates' })
 
 describe('describeChange', () => {
-  const base = { taskId: 't1', title: 'Pay rent', status: 'Pending' as const, actorId: 'u1', actorName: 'Ada Admin' }
+  const base = { taskId: 't1', title: 'Pay rent', status: 'Pending' as const, actorId: 'u1', actorName: 'Ada Admin', count: 1 }
 
   it.each([
     ['Created', 'Ada Admin added “Pay rent”'],
@@ -24,6 +24,11 @@ describe('describeChange', () => {
 
   it('names the new status', () => {
     expect(describeChange({ ...base, kind: 'StatusChanged', status: 'InProgress' })).toBe('Ada Admin moved “Pay rent” to in progress')
+  })
+
+  it('counts imported tasks', () => {
+    expect(describeChange({ ...base, kind: 'Imported', title: '', count: 12 })).toBe('Ada Admin imported 12 tasks')
+    expect(describeChange({ ...base, kind: 'Imported', title: '', count: 1 })).toBe('Ada Admin imported 1 task')
   })
 
   it('copes with an unknown actor', () => {
@@ -104,6 +109,17 @@ describe('live updates', () => {
     expect(within(notices()).queryByRole('link')).not.toBeInTheDocument()
     await userEvent.click(within(notices()).getByRole('button', { name: 'Dismiss' }))
     expect(notice).not.toBeInTheDocument()
+  })
+
+  it('links an import notice to the task list', async () => {
+    signIn()
+    installFakeApi()
+    renderWithProviders(<App />, { route: '/' })
+    await screen.findByText('A clear page.')
+
+    liveHub.emit({ kind: 'Imported', taskId: '00000000-0000-0000-0000-000000000000', title: '', count: 5 })
+
+    expect(within(notices()).getByRole('link', { name: 'Ada Admin imported 5 tasks' })).toHaveAttribute('href', '/tasks')
   })
 
   it('shows at most three notices, newest last', async () => {

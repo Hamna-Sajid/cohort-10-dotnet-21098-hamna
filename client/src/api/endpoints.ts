@@ -1,7 +1,9 @@
-import { request, toQueryString } from './client'
+import { request, requestFile, toQueryString } from './client'
 import type {
   AuthResponse,
   Category,
+  ExportFormat,
+  ImportResult,
   DashboardSummary,
   LoginInput,
   PagedResult,
@@ -29,6 +31,14 @@ export const tasksApi = {
   setStatus: (id: string, status: TaskStatus) =>
     request<Task>(`/tasks/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   remove: (id: string) => request<void>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Same filters as `list`; paging is ignored by the server. */
+  exportFile: (query: TaskQuery, format: ExportFormat) =>
+    requestFile(`/tasks/export${toQueryString({ ...query, page: undefined, pageSize: undefined, format })}`, `tasks.${format}`),
+  importFile: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request<ImportResult>('/tasks/import', { method: 'POST', body: form })
+  },
 }
 
 export const dashboardApi = {

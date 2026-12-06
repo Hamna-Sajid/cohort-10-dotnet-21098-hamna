@@ -8,6 +8,9 @@ public enum TaskChangeKind
     Updated,
     StatusChanged,
     Deleted,
+
+    /// <summary>Many tasks arrived at once from a file; TaskId is empty and Count says how many.</summary>
+    Imported,
 }
 
 /// <summary>
@@ -20,7 +23,8 @@ public sealed record TaskChange(
     Guid TaskId,
     string Title,
     TaskItemStatus Status,
-    IReadOnlyCollection<Guid> AffectedUserIds);
+    IReadOnlyCollection<Guid> AffectedUserIds,
+    int Count = 1);
 
 /// <summary>Pushes task changes to connected clients (implemented with SignalR in the API).</summary>
 public interface ITaskNotifier

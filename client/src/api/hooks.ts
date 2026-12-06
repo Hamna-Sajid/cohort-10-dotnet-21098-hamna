@@ -88,3 +88,8 @@ export function useDeleteTask() {
     },
   })
 }
+
+export function useImportTasks() {
+  const invalidate = useInvalidateTasks()
+  return useMutation({ mutationFn: (file: File) => tasksApi.importFile(file), onSuccess: () => invalidate() })
+}

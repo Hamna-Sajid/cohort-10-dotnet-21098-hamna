@@ -22,6 +22,7 @@ export const liveHub = {
       status: 'Pending',
       actorId: 'u-other',
       actorName: 'Ada Admin',
+      count: 1,
       ...message,
     }
     act(() => handlers?.onTaskChanged(full))
