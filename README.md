@@ -55,6 +55,27 @@ Prerequisites: .NET 10 SDK, Docker Desktop.
 | GET | `/api/auth/me` | signed in | Current user's profile |
 | GET | `/api/users` | Admin | All users (for assigning tasks) |
 
+## Tasks API
+
+Visibility rule: **admins see every task; users see only tasks assigned to them.** A task outside your scope returns 404, so its existence is not revealed.
+Assignment rule: a user's new task is always assigned to themselves (naming anyone else returns 403); admins can assign or reassign to any user.
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/tasks` | signed in | Search, filter, sort and page (see below) |
+| GET | `/api/tasks/{id}` | signed in | Task detail |
+| POST | `/api/tasks` | signed in | Create a task |
+| PUT | `/api/tasks/{id}` | signed in | Update all fields (omit `assignedToId` to keep the assignee) |
+| PATCH | `/api/tasks/{id}/status` | signed in | Change only the status |
+| DELETE | `/api/tasks/{id}` | signed in | Delete a task |
+| GET | `/api/dashboard/summary` | signed in | Counts by status plus overdue / due this week (all tasks for admins) |
+| GET | `/api/categories` | signed in | Categories with their colours |
+| POST/PUT/DELETE | `/api/categories[/{id}]` | Admin | Manage categories |
+
+`GET /api/tasks` query parameters: `search` (title or description), `status` (`Pending`, `InProgress`, `Completed`), `priority` (`Low`, `Medium`, `High`, `Critical`), `categoryId`, `assignedToId`, `dueFrom`, `dueTo`, `overdue`, `sortBy` (`CreatedAt`, `UpdatedAt`, `DueDate`, `Priority`, `Status`, `Title`), `sortDescending`, `page`, `pageSize` (max 100).
+
+Enums are sent and returned as strings. All timestamps are UTC (ISO 8601 with `Z`).
+
 To call protected endpoints from the Scalar UI, log in, copy `accessToken`, and paste it into the Bearer auth field.
 
 ## Database migrations (code-first)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -35,7 +36,13 @@ try
         .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
     builder.Services.AddAppRateLimiting();
 
-    builder.Services.AddControllers();
+    // Enums travel as strings ("InProgress", "High"); numeric values are rejected so
+    // undefined values like 99 can never reach the database.
+    // Request models declare [Required] explicitly; the implicit one MVC adds for non-nullable
+    // parameters only duplicates JSON errors as "The request field is required."
+    builder.Services.AddControllers(options => options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+        .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
     builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
     builder.Services.AddProblemDetails(options =>
