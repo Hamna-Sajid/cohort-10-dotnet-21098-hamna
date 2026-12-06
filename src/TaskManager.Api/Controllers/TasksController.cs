@@ -11,7 +11,6 @@ namespace TaskManager.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/tasks")]
-[Produces("application/json")]
 public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
     /// <summary>Search, filter, sort and page through visible tasks.</summary>

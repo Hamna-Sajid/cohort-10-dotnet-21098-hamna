@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { configureApi } from '../api/client'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { setAccessToken, setUnauthorizedHandler } from '../api/client'
 import { authApi } from '../api/endpoints'
 import type { LoginInput, RegisterInput } from '../api/types'
 import { AuthContext, type AuthContextValue } from './context'
@@ -8,12 +8,17 @@ import { fromAuthResponse, loadSession, saveSession, type Session } from './sess
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const [session, setSession] = useState<Session | null>(loadSession)
-  const tokenRef = useRef<string | null>(session?.accessToken ?? null)
+  const [session, setSession] = useState<Session | null>(() => {
+    // Hand the token to the API client before any child renders: children start their
+    // queries in effects, which run before this provider's own effects.
+    const saved = loadSession()
+    setAccessToken(saved?.accessToken ?? null)
+    return saved
+  })
 
   const applySession = useCallback(
     (next: Session | null) => {
-      tokenRef.current = next?.accessToken ?? null
+      setAccessToken(next?.accessToken ?? null)
       saveSession(next)
       setSession(next)
       // Never show one user's cached tasks to the next person who signs in.
@@ -23,10 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(() => applySession(null), [applySession])
-
-  useEffect(() => {
-    configureApi({ getToken: () => tokenRef.current, onUnauthorized: logout })
-  }, [logout])
+  // Only ever called after a response arrives, by which time effects have run.
+  useEffect(() => setUnauthorizedHandler(logout), [logout])
 
   // Sign out exactly when the token expires instead of waiting for a failed request.
   useEffect(() => {

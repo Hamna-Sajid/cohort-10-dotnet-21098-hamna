@@ -16,16 +16,20 @@ export class ApiError extends Error {
   }
 }
 
-interface ApiHooks {
-  getToken: () => string | null
-  onUnauthorized: () => void
+let accessToken: string | null = null
+let onUnauthorized: () => void = () => {}
+
+/**
+ * Sets the bearer token sent with every request. The auth provider calls this synchronously
+ * whenever the session changes, so even the first queries after a page reload carry it.
+ */
+export function setAccessToken(token: string | null): void {
+  accessToken = token
 }
 
-let hooks: ApiHooks = { getToken: () => null, onUnauthorized: () => {} }
-
-/** Called once by the auth provider so requests carry the token and expired sessions end cleanly. */
-export function configureApi(next: ApiHooks): void {
-  hooks = next
+/** Called when a request made with a token comes back 401 (expired or revoked session). */
+export function setUnauthorizedHandler(handler: () => void): void {
+  onUnauthorized = handler
 }
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
@@ -40,7 +44,7 @@ export async function request<T>(
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
-  const token = hooks.getToken()
+  const token = accessToken
   if (token) headers.Authorization = `Bearer ${token}`
 
   let response: Response
@@ -56,7 +60,7 @@ export async function request<T>(
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
-  if (response.status === 401 && token) hooks.onUnauthorized()
+  if (response.status === 401 && token) onUnauthorized()
   if (!response.ok) throw await toApiError(response)
   if (response.status === 204) return undefined as T
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, configureApi, normalizeFieldErrors, request, toQueryString } from './client'
+import { ApiError, setAccessToken, setUnauthorizedHandler, normalizeFieldErrors, request, toQueryString } from './client'
 
 function mockFetch(status: number, body?: unknown) {
   const response = new Response(body === undefined ? null : JSON.stringify(body), {
@@ -11,7 +11,8 @@ function mockFetch(status: number, body?: unknown) {
 
 afterEach(() => {
   vi.restoreAllMocks()
-  configureApi({ getToken: () => null, onUnauthorized: () => {} })
+  setAccessToken(null)
+  setUnauthorizedHandler(() => {})
 })
 
 describe('toQueryString', () => {
@@ -41,7 +42,7 @@ describe('normalizeFieldErrors', () => {
 
 describe('request', () => {
   it('sends the bearer token and JSON body', async () => {
-    configureApi({ getToken: () => 'token-123', onUnauthorized: () => {} })
+    setAccessToken('token-123')
     const fetchSpy = mockFetch(200, { ok: true })
 
     await request('/tasks', { method: 'POST', body: { title: 'x' } })
@@ -80,7 +81,8 @@ describe('request', () => {
 
   it('signals an expired session on 401 when a token was sent', async () => {
     const onUnauthorized = vi.fn()
-    configureApi({ getToken: () => 'expired', onUnauthorized })
+    setAccessToken('expired')
+    setUnauthorizedHandler(onUnauthorized)
     mockFetch(401)
 
     await expect(request('/auth/me')).rejects.toBeInstanceOf(ApiError)
@@ -89,7 +91,7 @@ describe('request', () => {
 
   it('does not treat a failed login (no token) as an expired session', async () => {
     const onUnauthorized = vi.fn()
-    configureApi({ getToken: () => null, onUnauthorized })
+    setUnauthorizedHandler(onUnauthorized)
     mockFetch(401, { detail: 'Invalid email or password.' })
 
     await expect(request('/auth/login', { method: 'POST', body: {} })).rejects.toThrow('Invalid email or password.')
