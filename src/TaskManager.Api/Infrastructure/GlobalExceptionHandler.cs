@@ -62,6 +62,7 @@ public sealed partial class GlobalExceptionHandler(
     {
         ValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
         NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
+        UnauthorizedException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
         ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
         ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
         UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),

@@ -1,9 +1,13 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
 using TaskManager.Api.Infrastructure;
+using TaskManager.Application;
+using TaskManager.Application.Common.Interfaces;
 using TaskManager.Infrastructure;
+using TaskManager.Infrastructure.Identity;
 using TaskManager.Infrastructure.Persistence;
 
 // Bootstrap logger catches failures that happen before the host (and its config) is built.
@@ -20,10 +24,19 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
+    builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
 
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+    // Every endpoint requires a signed-in user unless it opts out with [AllowAnonymous].
+    builder.Services.AddAuthorizationBuilder()
+        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    builder.Services.AddAppRateLimiting();
+
     builder.Services.AddControllers();
-    builder.Services.AddOpenApi();
+    builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
     builder.Services.AddProblemDetails(options =>
         options.CustomizeProblemDetails = ctx =>
@@ -42,27 +55,37 @@ try
 
     var app = builder.Build();
 
+    // Request logging goes first so it records the final status code written by the
+    // exception handler (e.g. 404), not the raw exception.
+    app.UseSerilogRequestLogging();
     app.UseExceptionHandler();
     app.UseStatusCodePages();
-    app.UseSerilogRequestLogging();
 
     if (app.Environment.IsDevelopment())
     {
-        app.MapOpenApi();
-        app.MapScalarApiReference();
+        app.MapOpenApi().AllowAnonymous();
+        app.MapScalarApiReference().AllowAnonymous();
+    }
 
-        // Keeps the local Docker database in step with the code-first model.
-        await using var scope = app.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await db.Database.MigrateAsync();
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        if (app.Environment.IsDevelopment())
+        {
+            // Keeps the local Docker database in step with the code-first model.
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        }
+
+        await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync();
     }
 
     app.UseHttpsRedirection();
     app.UseCors(FrontendCorsPolicy);
+    app.UseAuthentication();
     app.UseAuthorization();
+    app.UseRateLimiter();
 
     app.MapControllers();
-    app.MapHealthChecks("/health");
+    app.MapHealthChecks("/health").AllowAnonymous();
 
     await app.RunAsync();
 }

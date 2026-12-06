@@ -7,4 +7,9 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+
+  <!-- Lets the test project use internal members (e.g. message constants) without making them public. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'TaskManager.Tests'">
+    <InternalsVisibleTo Include="TaskManager.Tests" />
+  </ItemGroup>
 </Project>

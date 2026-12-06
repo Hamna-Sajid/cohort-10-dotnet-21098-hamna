@@ -29,11 +29,33 @@ Prerequisites: .NET 10 SDK, Docker Desktop.
      "Server=localhost,1433;Database=TaskManagerDb;User Id=sa;Password=<your password>;TrustServerCertificate=True;MultipleActiveResultSets=True" \
      --project src/TaskManager.Api
    ```
-3. **Run the API**: `dotnet run --project src/TaskManager.Api --launch-profile http`
+3. **Set the auth secrets** (JWT signing key and the default admin's password):
+   ```bash
+   dotnet user-secrets set "Jwt:SigningKey" "<random string, 32+ characters>" --project src/TaskManager.Api
+   dotnet user-secrets set "DefaultAdmin:Password" "<password with upper, lower and a digit>" --project src/TaskManager.Api
+   ```
+   On first start the API creates the admin `admin@taskmanager.local` (change it under `DefaultAdmin` in `appsettings.json`).
+   View your local secrets any time with `dotnet user-secrets list --project src/TaskManager.Api`.
+4. **Run the API**: `dotnet run --project src/TaskManager.Api --launch-profile http`
    - In Development, pending migrations are applied on startup.
    - API reference UI: http://localhost:5006/scalar
    - Health check (includes the database): http://localhost:5006/health
-4. **Run the tests**: `dotnet test`
+5. **Run the tests**: `dotnet test`
+
+## Authentication and roles
+
+- JWT bearer tokens (ASP.NET Core Identity for users, passwords and lockout). Every endpoint requires a signed-in user unless marked otherwise.
+- Two roles: **Admin** (one created by default, sees and assigns all tasks) and **User** (everyone who signs up; works only with their own tasks).
+- Passwords need 8+ characters with upper case, lower case and a digit. Five failed logins lock the account for 15 minutes. Login and register are rate limited to 10 requests per minute per IP.
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | anyone | Create a User account, returns a token |
+| POST | `/api/auth/login` | anyone | Returns `{ accessToken, expiresAt, user }` |
+| GET | `/api/auth/me` | signed in | Current user's profile |
+| GET | `/api/users` | Admin | All users (for assigning tasks) |
+
+To call protected endpoints from the Scalar UI, log in, copy `accessToken`, and paste it into the Bearer auth field.
 
 ## Database migrations (code-first)
 

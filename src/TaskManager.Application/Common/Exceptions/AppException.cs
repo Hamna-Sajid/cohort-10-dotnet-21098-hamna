@@ -9,6 +9,9 @@ public abstract class AppException(string message) : Exception(message);
 public sealed class NotFoundException(string resource, object key)
     : AppException($"{resource} '{key}' was not found.");
 
+public sealed class UnauthorizedException(string message = "Authentication is required.")
+    : AppException(message);
+
 public sealed class ForbiddenException(string message = "You do not have permission to perform this action.")
     : AppException(message);
 
