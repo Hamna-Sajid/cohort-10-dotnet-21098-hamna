@@ -14,6 +14,7 @@ public sealed partial class TaskService(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
+    ITaskNotifier notifier,
     ILogger<TaskService> logger) : ITaskService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
@@ -69,6 +70,7 @@ public sealed partial class TaskService(
         await db.SaveChangesAsync(cancellationToken);
 
         LogTaskCreated(logger, task.Id, userId, assigneeId);
+        await NotifyAsync(TaskChangeKind.Created, task, [assigneeId]);
         return await GetTaskAsync(task.Id, cancellationToken);
     }
 
@@ -77,6 +79,7 @@ public sealed partial class TaskService(
         ArgumentNullException.ThrowIfNull(request);
 
         var task = await FindVisibleTaskAsync(id, cancellationToken);
+        var previousAssigneeId = task.AssignedToId;
         var assigneeId = await ResolveAssigneeAsync(request.AssignedToId, task.AssignedToId, cancellationToken);
         await EnsureCategoryExistsAsync(request.CategoryId, cancellationToken);
 
@@ -91,6 +94,7 @@ public sealed partial class TaskService(
         await db.SaveChangesAsync(cancellationToken);
 
         LogTaskUpdated(logger, task.Id, currentUser.UserId);
+        await NotifyAsync(TaskChangeKind.Updated, task, [assigneeId, previousAssigneeId]);
         return await GetTaskAsync(task.Id, cancellationToken);
     }
 
@@ -105,6 +109,7 @@ public sealed partial class TaskService(
         await db.SaveChangesAsync(cancellationToken);
 
         LogStatusChanged(logger, task.Id, previous, status, currentUser.UserId);
+        await NotifyAsync(TaskChangeKind.StatusChanged, task, [task.AssignedToId]);
         return await GetTaskAsync(task.Id, cancellationToken);
     }
 
@@ -116,7 +121,15 @@ public sealed partial class TaskService(
         await db.SaveChangesAsync(cancellationToken);
 
         LogTaskDeleted(logger, id, currentUser.UserId);
+        await NotifyAsync(TaskChangeKind.Deleted, task, [task.AssignedToId]);
     }
+
+    // The change is already committed, so other clients are told even if this request is
+    // cancelled meanwhile.
+    private Task NotifyAsync(TaskChangeKind kind, TaskItem task, Guid[] affectedUserIds) =>
+        notifier.NotifyAsync(
+            new TaskChange(kind, task.Id, task.Title, task.Status, affectedUserIds.Distinct().ToArray()),
+            CancellationToken.None);
 
     private IQueryable<TaskItem> VisibleTasks() => db.Tasks.VisibleTo(currentUser);
 

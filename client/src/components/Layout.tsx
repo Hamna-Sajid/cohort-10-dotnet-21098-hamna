@@ -1,6 +1,8 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { initials } from '../lib/format'
+import { LiveIndicator, LiveNotices } from '../live/LiveViews'
+import { useLiveUpdates } from '../live/useLiveUpdates'
 
 const today = () =>
   new Date().toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
@@ -9,6 +11,7 @@ export function Layout() {
   const { user, isAdmin } = useAuth()
   const { pathname } = useLocation()
   const onTaskPage = pathname.startsWith('/tasks') && pathname !== '/tasks/new'
+  const live = useLiveUpdates()
 
   return (
     <>
@@ -30,6 +33,7 @@ export function Layout() {
             <NavLink to="/tasks/new">New entry</NavLink>
           </nav>
           <div className="masthead__meta">
+            <LiveIndicator status={live.status} />
             <span className="masthead__date">
               {today()}
               {isAdmin && ' · Admin'}
@@ -45,6 +49,7 @@ export function Layout() {
       <main id="main">
         <Outlet />
       </main>
+      <LiveNotices notices={live.notices} onDismiss={live.dismiss} />
     </>
   )
 }

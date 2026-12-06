@@ -979,3 +979,144 @@ button.stamp:hover {
   text-transform: uppercase;
   color: var(--ink-3);
 }
+
+/* ---------- Live updates ---------------------------------------------------- */
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.live i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--ink-3);
+  box-shadow: 0 0 0 3px rgb(107 100 88 / 0.15);
+}
+
+.live--live {
+  color: var(--moss);
+}
+
+.live--live i {
+  background: var(--moss);
+  box-shadow: 0 0 0 3px rgb(79 122 90 / 0.18);
+}
+
+.live--connecting i,
+.live--reconnecting i {
+  background: var(--saffron);
+  animation: live-pulse 1.2s var(--ease) infinite;
+}
+
+.live--offline {
+  color: var(--vermilion);
+}
+
+.live--offline i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--vermilion);
+}
+
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.dispatches {
+  position: fixed;
+  right: var(--gutter);
+  bottom: 1.5rem;
+  z-index: 20;
+  display: grid;
+  gap: 0.75rem;
+  width: min(22rem, calc(100vw - 2 * var(--gutter)));
+  pointer-events: none;
+}
+
+/* A torn-off slip: perforated top edge, red rule, typewriter eyebrow. */
+.dispatch {
+  position: relative;
+  padding: 0.85rem 2.4rem 0.9rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--ink);
+  border-top: 2px dashed var(--ink);
+  border-left: 4px solid var(--vermilion);
+  box-shadow: var(--shadow-lift);
+  pointer-events: auto;
+  animation: dispatch-in 0.35s var(--ease);
+}
+
+.dispatch:nth-child(odd) {
+  transform: rotate(-0.4deg);
+}
+
+.dispatch:nth-child(even) {
+  transform: rotate(0.3deg);
+}
+
+.dispatch__eyebrow {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--vermilion);
+}
+
+.dispatch__text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.dispatch__text a {
+  color: inherit;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.2em;
+}
+
+.dispatch__text a:hover {
+  text-decoration-color: var(--vermilion);
+}
+
+.dispatch__close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  background: none;
+  font-size: 1.1rem;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.dispatch__close:hover {
+  color: var(--ink);
+}
+
+@keyframes dispatch-in {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .live {
+    font-size: 0;
+    gap: 0;
+  }
+}

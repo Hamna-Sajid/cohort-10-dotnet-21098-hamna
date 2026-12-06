@@ -28,7 +28,7 @@ public sealed class TaskTestHost : IAsyncDisposable
         Db.Users.AddRange(Admin, Alice, Bob);
         Db.SaveChanges();
 
-        Tasks = new TaskService(Db, CurrentUser, Clock, NullLogger<TaskService>.Instance);
+        Tasks = new TaskService(Db, CurrentUser, Clock, Notifications, NullLogger<TaskService>.Instance);
         Categories = new CategoryService(Db, CurrentUser, NullLogger<CategoryService>.Instance);
         Dashboard = new DashboardService(Db, CurrentUser, Clock);
 
@@ -41,6 +41,7 @@ public sealed class TaskTestHost : IAsyncDisposable
 
     public MutableTimeProvider Clock { get; } = new(Start);
     public FakeCurrentUser CurrentUser { get; } = new();
+    public RecordingTaskNotifier Notifications { get; } = new();
     public AppDbContext Db { get; }
     public TaskService Tasks { get; }
     public CategoryService Categories { get; }

@@ -1,12 +1,15 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
 using TaskManager.Api.Infrastructure;
+using TaskManager.Api.Realtime;
 using TaskManager.Application;
 using TaskManager.Application.Common.Interfaces;
+using TaskManager.Application.Tasks;
 using TaskManager.Infrastructure;
 using TaskManager.Infrastructure.Identity;
 using TaskManager.Infrastructure.Persistence;
@@ -30,6 +33,26 @@ try
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+    // Real-time task updates. Browsers cannot set headers on WebSocket requests, so the hub
+    // (and only the hub) also accepts the JWT from the access_token query string.
+    builder.Services.AddSignalR()
+        .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    builder.Services.AddScoped<ITaskNotifier, SignalRTaskNotifier>();
+    builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = token;
+                }
+
+                return Task.CompletedTask;
+            },
+        });
 
     // Every endpoint requires a signed-in user unless it opts out with [AllowAnonymous].
     builder.Services.AddAuthorizationBuilder()
@@ -92,6 +115,7 @@ try
     app.UseRateLimiter();
 
     app.MapControllers();
+    app.MapHub<TaskHub>(TaskHub.Path);
     app.MapHealthChecks("/health").AllowAnonymous();
 
     await app.RunAsync();

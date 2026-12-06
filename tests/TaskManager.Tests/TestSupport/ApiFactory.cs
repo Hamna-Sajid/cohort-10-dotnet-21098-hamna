@@ -102,12 +102,14 @@ public class ApiFactory : WebApplicationFactory<Program>
         return user;
     }
 
+    /// <summary>A signed access token, exactly as the login endpoint would issue it.</summary>
+    public string CreateToken(ApplicationUser user, string role) =>
+        Services.GetRequiredService<ITokenService>().CreateAccessToken(user, [role]).Token;
+
     private HttpClient ClientFor(ApplicationUser user, string role)
     {
-        var tokens = Services.GetRequiredService<ITokenService>();
         var client = CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", tokens.CreateAccessToken(user, [role]).Token);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken(user, role));
         return client;
     }
 

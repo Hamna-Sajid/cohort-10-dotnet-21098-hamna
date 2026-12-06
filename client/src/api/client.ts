@@ -27,12 +27,17 @@ export function setAccessToken(token: string | null): void {
   accessToken = token
 }
 
+/** The current bearer token (also used by the real-time connection). */
+export function getAccessToken(): string | null {
+  return accessToken
+}
+
 /** Called when a request made with a token comes back 401 (expired or revoked session). */
 export function setUnauthorizedHandler(handler: () => void): void {
   onUnauthorized = handler
 }
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -49,7 +54,7 @@ export async function request<T>(
 
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}/api${path}`, {
+    response = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

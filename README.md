@@ -86,6 +86,18 @@ Enums are sent and returned as strings. All timestamps are UTC (ISO 8601 with `Z
 
 To call protected endpoints from the Scalar UI, log in, copy `accessToken`, and paste it into the Bearer auth field.
 
+## Real-time updates (SignalR)
+
+Signed-in clients connect to the hub at `/hubs/tasks` with the same JWT; WebSocket requests pass it as `?access_token=`, which is accepted only on `/hubs` paths. After every create, edit, status change or delete, the API pushes a `TaskChanged` message:
+
+```json
+{ "kind": "StatusChanged", "taskId": "…", "title": "Pay rent", "status": "Completed", "actorId": "…", "actorName": "Sara Khan" }
+```
+
+- Each connection joins a group for its user, and admins also join `admins`. A change goes to the task's assignee (and the previous assignee after a reassignment) and to every admin, so nobody hears about tasks they cannot see.
+- Messages carry no task details. Clients refetch through the REST API, so the normal visibility rules still apply.
+- The frontend refreshes its lists, cards and dashboard counts on every message. It shows a notice when someone else made the change, and a Live / Reconnecting / Offline indicator in the masthead. After a dropped connection it reconnects and refetches whatever it might have missed.
+
 ## Frontend
 
 The UI is designed as an editorial "ledger": warm paper, a Fraunces serif for headings, IBM Plex Sans for the interface and IBM Plex Mono for dates and metadata. Tasks are index cards edged in their category colour. Fonts are bundled through Fontsource, so nothing loads from external CDNs.
