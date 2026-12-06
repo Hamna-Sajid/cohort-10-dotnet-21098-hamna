@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { tasksApi } from '../api/endpoints'
 import { useCategories, useSetTaskStatus, useTasks, useUsers } from '../api/hooks'
-import { TASK_PRIORITIES, type Task, type TaskStatus } from '../api/types'
+import { TASK_PRIORITIES, type ExportFormat, type Task, type TaskQuery, type TaskStatus } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { Pagination } from '../components/Pagination'
 import { EmptyState, ErrorNotice, Loading } from '../components/States'
 import { TaskCard } from '../components/TaskCard'
+import { saveFile } from '../lib/download'
 import { pluralize, STATUS_LABEL } from '../lib/format'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { hasActiveFilters, queryFromParams, SORT_OPTIONS } from './taskListParams'
@@ -77,9 +79,15 @@ export function TaskListPage() {
             The <em>ledger</em>
           </h1>
         </div>
-        <Link to="/tasks/new" className="btn btn--primary">
-          + New entry
-        </Link>
+        <div className="page-head__actions">
+          <ExportControls query={query} />
+          <Link to="/tasks/import" className="btn btn--ghost">
+            Import
+          </Link>
+          <Link to="/tasks/new" className="btn btn--primary">
+            + New entry
+          </Link>
+        </div>
       </header>
 
       <section className="filters" aria-label="Search and filters">
@@ -254,6 +262,48 @@ export function TaskListPage() {
             onPageChange={(page) => update({ page: page > 1 ? String(page) : undefined }, false)}
           />
         </>
+      )}
+    </div>
+  )
+}
+
+/** Downloads the tasks matching the current filters, in the current order. */
+function ExportControls({ query }: { query: TaskQuery }) {
+  const [busy, setBusy] = useState<ExportFormat>()
+  const [error, setError] = useState<unknown>()
+
+  async function download(format: ExportFormat) {
+    setBusy(format)
+    setError(undefined)
+    try {
+      const file = await tasksApi.exportFile(query, format)
+      saveFile(file.blob, file.fileName)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  return (
+    <div className="export" role="group" aria-label="Export these tasks">
+      <span className="export__label">Export</span>
+      {(['csv', 'json'] as const).map((format) => (
+        <button
+          key={format}
+          type="button"
+          className="export__btn"
+          disabled={busy !== undefined}
+          onClick={() => void download(format)}
+          aria-label={`Export as ${format.toUpperCase()}`}
+        >
+          {busy === format ? '…' : format.toUpperCase()}
+        </button>
+      ))}
+      {error !== undefined && (
+        <span className="field__error export__error" role="alert">
+          {error instanceof Error ? error.message : 'Export failed.'}
+        </span>
       )}
     </div>
   )

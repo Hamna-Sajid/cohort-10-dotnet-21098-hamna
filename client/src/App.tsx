@@ -3,6 +3,7 @@ import { RedirectIfSignedIn, RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { AuthLayout } from './pages/AuthLayout'
 import { DashboardPage } from './pages/DashboardPage'
+import { ImportPage } from './pages/ImportPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -26,6 +27,7 @@ export function App() {
           <Route index element={<DashboardPage />} />
           <Route path="/tasks" element={<TaskListPage />} />
           <Route path="/tasks/new" element={<TaskFormPage />} />
+          <Route path="/tasks/import" element={<ImportPage />} />
           <Route path="/tasks/:id" element={<TaskDetailPage />} />
           <Route path="/tasks/:id/edit" element={<TaskFormPage />} />
           <Route path="/profile" element={<ProfilePage />} />

@@ -181,7 +181,7 @@ public sealed partial class TaskService(
     private static string? NormalizeDescription(string? description) =>
         string.IsNullOrWhiteSpace(description) ? null : description.Trim();
 
-    private static IQueryable<TaskItem> Filter(IQueryable<TaskItem> tasks, TaskQuery query, DateTime now)
+    internal static IQueryable<TaskItem> Filter(IQueryable<TaskItem> tasks, TaskQuery query, DateTime now)
     {
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -241,7 +241,7 @@ public sealed partial class TaskService(
         : t.Status == TaskItemStatus.InProgress ? 1
         : 0;
 
-    private static IQueryable<TaskItem> Sort(IQueryable<TaskItem> tasks, TaskSortField field, bool descending)
+    internal static IQueryable<TaskItem> Sort(IQueryable<TaskItem> tasks, TaskSortField field, bool descending)
     {
         var sorted = field switch
         {

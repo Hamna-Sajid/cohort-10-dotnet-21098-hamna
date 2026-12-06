@@ -6,12 +6,14 @@ export type LiveStatus = 'connecting' | 'live' | 'reconnecting' | 'offline'
 
 /** Pushed by the API (TaskHub) when a task the user can see changes. */
 export interface TaskChangedMessage {
-  kind: 'Created' | 'Updated' | 'StatusChanged' | 'Deleted'
+  kind: 'Created' | 'Updated' | 'StatusChanged' | 'Deleted' | 'Imported'
   taskId: string
   title: string
   status: TaskStatus
   actorId: string | null
   actorName: string | null
+  /** How many tasks; more than one only for Imported. */
+  count: number
 }
 
 export interface LiveHandlers {

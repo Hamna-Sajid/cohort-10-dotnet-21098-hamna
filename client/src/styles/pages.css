@@ -794,3 +794,227 @@
   --stack-gap: 1.5rem;
   padding-top: 1rem;
 }
+
+/* ---------- Export & import -------------------------------------------------- */
+
+.page-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+/* A rubber-stamped "Export · CSV · JSON" strip. */
+.export {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.export__label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  color: var(--ink-3);
+  border-right: 1px solid var(--rule);
+}
+
+.export__btn {
+  min-height: 2.75rem;
+  min-width: 3.4rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.export__btn + .export__btn {
+  border-left: 1px solid var(--rule);
+}
+
+.export__btn:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.export__btn:disabled {
+  cursor: progress;
+  color: var(--ink-3);
+}
+
+.export__btn:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: -2px;
+}
+
+.export__error {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.import {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+/* The drop zone is an in-tray: deep paper, dashed edge, a label tab on top. */
+.tray {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+  min-height: 15rem;
+  place-content: center;
+  padding: 2.5rem 1.5rem 2rem;
+  text-align: center;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 27px, var(--rule-soft) 27px 28px),
+    var(--paper-deep);
+  border: 1.5px dashed var(--ink-3);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+.tray:hover,
+.tray--over {
+  border-color: var(--vermilion);
+}
+
+.tray--over {
+  background-color: var(--vermilion-soft);
+}
+
+.tray--ready {
+  border-style: solid;
+  border-color: var(--ink);
+}
+
+.tray:focus-within {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 3px;
+}
+
+.tray__eyebrow {
+  position: absolute;
+  top: -0.7rem;
+  left: 1.25rem;
+  padding: 0.1rem 0.6rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.tray__prompt,
+.tray__file {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-style: italic;
+}
+
+.tray__file {
+  font-style: normal;
+  word-break: break-all;
+}
+
+.tray__hint {
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+
+.import__done {
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--moss);
+  border-left-width: 4px;
+  background: var(--card);
+}
+
+.import__count {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+
+.import__errors ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.import__errors li + li {
+  margin-top: 0.35rem;
+}
+
+.import__errors strong {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  margin-right: 0.35rem;
+}
+
+.import__guide {
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-card);
+}
+
+.import__guide-title {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 500;
+}
+
+.columns {
+  margin: 1.25rem 0 1.5rem;
+}
+
+.columns > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.columns dt {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.columns dd {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+@media (max-width: 860px) {
+  .import {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .page-head__actions {
+    justify-content: flex-start;
+  }
+}

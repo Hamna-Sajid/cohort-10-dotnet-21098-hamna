@@ -98,6 +98,14 @@ Signed-in clients connect to the hub at `/hubs/tasks` with the same JWT; WebSock
 - Messages carry no task details. Clients refetch through the REST API, so the normal visibility rules still apply.
 - The frontend refreshes its lists, cards and dashboard counts on every message. It shows a notice when someone else made the change, and a Live / Reconnecting / Offline indicator in the masthead. After a dropped connection it reconnects and refetches whatever it might have missed.
 
+## Export and import
+
+- `GET /api/tasks/export?format=csv|json` downloads the visible tasks. It takes the same filters and sort order as `GET /api/tasks`, and paging is ignored. Users export their own tasks; admins export everyone's.
+- `POST /api/tasks/import` (multipart, field `file`, `.csv` or `.json`, up to 1 MB and 1,000 tasks) creates tasks from a file in the export layout. Columns: `Title` (required), `Description`, `Status`, `Priority`, `DueDate`, `Category` (an existing name), `AssignedTo` (email). Any other columns are ignored, so an exported file imports back as it is.
+- Imports are **all or nothing**. Every row is checked with the same rules as the form, including assignment: users can only import tasks for themselves. If any row fails, nothing is saved, and the 400 response lists the problems by row (`"Row 3"` for CSV, which matches spreadsheet line numbers; `"Item 2"` for JSON).
+- CSV cells that start with `=`, `+`, `-` or `@` are exported with a leading apostrophe, so spreadsheet apps don't run them as formulas. Import removes the apostrophe again.
+- In the app: **Export · CSV · JSON** on the task list exports what the current filters show, and **Import** opens a page with a drop zone, a column guide and a CSV template.
+
 ## Frontend
 
 The UI is designed as an editorial "ledger": warm paper, a Fraunces serif for headings, IBM Plex Sans for the interface and IBM Plex Mono for dates and metadata. Tasks are index cards edged in their category colour. Fonts are bundled through Fontsource, so nothing loads from external CDNs.

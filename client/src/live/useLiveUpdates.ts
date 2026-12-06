@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getAccessToken } from '../api/client'
 import { queryKeys } from '../api/hooks'
 import { useAuth } from '../auth/useAuth'
-import { STATUS_LABEL } from '../lib/format'
+import { pluralize, STATUS_LABEL } from '../lib/format'
 import { connectToTaskHub, type LiveStatus, type TaskChangedMessage } from './connection'
 
 export interface LiveNotice {
@@ -26,9 +26,17 @@ export function describeChange(message: TaskChangedMessage): string {
       return `${who} moved ${what} to ${STATUS_LABEL[message.status].toLowerCase()}`
     case 'Deleted':
       return `${who} deleted ${what}`
+    case 'Imported':
+      return `${who} imported ${pluralize(message.count, 'task')}`
     default:
       return `${who} edited ${what}`
   }
+}
+
+function linkFor(message: TaskChangedMessage): string | undefined {
+  if (message.kind === 'Deleted') return undefined
+  if (message.kind === 'Imported') return '/tasks'
+  return `/tasks/${message.taskId}`
 }
 
 /**
@@ -69,7 +77,7 @@ export function useLiveUpdates() {
         const notice: LiveNotice = {
           id,
           text: describeChange(message),
-          href: message.kind === 'Deleted' ? undefined : `/tasks/${message.taskId}`,
+          href: linkFor(message),
         }
         setNotices((current) => [...current, notice].slice(-MAX_NOTICES))
         timers.current.set(id, window.setTimeout(() => dismiss(id), NOTICE_MS))

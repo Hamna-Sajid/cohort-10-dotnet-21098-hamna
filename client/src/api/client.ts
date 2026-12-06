@@ -41,13 +41,19 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undef
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export async function request<T>(
-  path: string,
-  options: { method?: Method; body?: unknown; signal?: AbortSignal } = {},
-): Promise<T> {
-  const { method = 'GET', body, signal } = options
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+interface RequestOptions {
+  method?: Method
+  /** JSON-serialised, or sent as-is when it is FormData (file uploads). */
+  body?: unknown
+  signal?: AbortSignal
+}
+
+/** Sends a request with the token and turns failures into ApiError. */
+async function send(path: string, { method = 'GET', body, signal }: RequestOptions, accept: string): Promise<Response> {
+  const isForm = body instanceof FormData
+  const headers: Record<string, string> = { Accept: accept }
+  // For FormData the browser sets multipart/form-data with its boundary itself.
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const token = accessToken
   if (token) headers.Authorization = `Bearer ${token}`
@@ -57,7 +63,7 @@ export async function request<T>(
     response = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal,
     })
   } catch (error) {
@@ -67,9 +73,32 @@ export async function request<T>(
 
   if (response.status === 401 && token) onUnauthorized()
   if (!response.ok) throw await toApiError(response)
-  if (response.status === 204) return undefined as T
+  return response
+}
 
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options, 'application/json')
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+export interface DownloadedFile {
+  blob: Blob
+  fileName: string
+}
+
+/** Fetches a file download, keeping the name the server suggests in Content-Disposition. */
+export async function requestFile(path: string, fallbackName: string): Promise<DownloadedFile> {
+  const response = await send(path, {}, '*/*')
+  return { blob: await response.blob(), fileName: fileNameFrom(response.headers.get('Content-Disposition')) ?? fallbackName }
+}
+
+/** Reads filename*= (RFC 5987) or filename= from a Content-Disposition header. */
+export function fileNameFrom(disposition: string | null): string | undefined {
+  if (!disposition) return undefined
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  if (encoded) return decodeURIComponent(encoded[1])
+  return /filename="?([^";]+)"?/i.exec(disposition)?.[1]
 }
 
 /** Builds a query string, skipping empty values. */

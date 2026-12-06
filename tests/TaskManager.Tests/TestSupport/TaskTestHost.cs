@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TaskManager.Application.Categories;
 using TaskManager.Application.Dashboard;
 using TaskManager.Application.Tasks;
+using TaskManager.Application.Tasks.Transfer;
 using TaskManager.Domain.Constants;
 using TaskManager.Domain.Entities;
 using TaskManager.Domain.Enums;
@@ -31,6 +32,7 @@ public sealed class TaskTestHost : IAsyncDisposable
         Tasks = new TaskService(Db, CurrentUser, Clock, Notifications, NullLogger<TaskService>.Instance);
         Categories = new CategoryService(Db, CurrentUser, NullLogger<CategoryService>.Instance);
         Dashboard = new DashboardService(Db, CurrentUser, Clock);
+        Transfer = new TaskTransferService(Db, CurrentUser, Clock, Notifications, NullLogger<TaskTransferService>.Instance);
 
         ActAsAlice();
     }
@@ -46,6 +48,7 @@ public sealed class TaskTestHost : IAsyncDisposable
     public TaskService Tasks { get; }
     public CategoryService Categories { get; }
     public DashboardService Dashboard { get; }
+    public TaskTransferService Transfer { get; }
 
     public static Guid WorkCategoryId => SeedData.Categories[0].Id;
 
@@ -70,6 +73,7 @@ public sealed class TaskTestHost : IAsyncDisposable
         Id = Guid.NewGuid(),
         FullName = name,
         Email = email,
+        NormalizedEmail = email.ToUpperInvariant(),
         UserName = email,
     };
 }

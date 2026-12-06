@@ -21,7 +21,8 @@ public sealed partial class SignalRTaskNotifier(
             change.Title,
             change.Status.ToString(),
             Guid.TryParse(actor?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var actorId) ? actorId : null,
-            actor?.Identity?.Name);
+            actor?.Identity?.Name,
+            change.Count);
 
         var groups = change.AffectedUserIds.Select(TaskHub.UserGroup).Append(TaskHub.AdminsGroup).ToList();
 

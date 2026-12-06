@@ -6,16 +6,18 @@ using TaskManager.Domain.Constants;
 namespace TaskManager.Api.Realtime;
 
 /// <summary>Message pushed to clients when a task they can see changes.</summary>
-/// <param name="Kind">Created, Updated, StatusChanged or Deleted.</param>
+/// <param name="Kind">Created, Updated, StatusChanged, Deleted or Imported.</param>
 /// <param name="Status">The task's status after the change.</param>
 /// <param name="ActorId">Who made the change, so clients can skip notices about their own edits.</param>
+/// <param name="Count">Number of tasks affected (more than one only for Imported).</param>
 public sealed record TaskChangedMessage(
     string Kind,
     Guid TaskId,
     string Title,
     string Status,
     Guid? ActorId,
-    string? ActorName);
+    string? ActorName,
+    int Count = 1);
 
 /// <summary>Methods the server calls on connected clients.</summary>
 public interface ITaskHubClient

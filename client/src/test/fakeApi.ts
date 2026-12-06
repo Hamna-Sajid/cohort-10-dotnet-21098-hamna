@@ -124,6 +124,19 @@ export function installFakeApi({ tasks = [] as Task[], users = [makeUser(), admi
       })
     }
 
+    if (method === 'GET' && path === '/tasks/export') {
+      const format = query.get('format') ?? 'csv'
+      return new Response(format === 'json' ? '[]' : 'Title\r\n', {
+        status: 200,
+        headers: {
+          'Content-Type': format === 'json' ? 'application/json' : 'text/csv',
+          'Content-Disposition': `attachment; filename=tasks-2026-12-06.${format}; filename*=UTF-8''tasks-2026-12-06.${format}`,
+        },
+      })
+    }
+
+    if (method === 'POST' && path === '/tasks/import') return json(200, { imported: 2 })
+
     if (method === 'POST' && path === '/tasks') {
       const task = makeTask({
         ...input,
@@ -165,7 +178,7 @@ export function installFakeApi({ tasks = [] as Task[], users = [makeUser(), admi
       authorization: new Headers(init?.headers).get('Authorization'),
       path: url.pathname.replace(/^\/api/, ''),
       query: url.searchParams,
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : (init?.body ?? undefined),
     }
     calls.push(call)
     // Like the real API: everything except sign-in/sign-up needs the bearer token.
