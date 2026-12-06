@@ -38,6 +38,7 @@ public class GlobalExceptionHandlerTests
     public static TheoryData<Exception, int> StatusCases => new()
     {
         { new NotFoundException("Task", 42), StatusCodes.Status404NotFound },
+        { new UnauthorizedException(), StatusCodes.Status401Unauthorized },
         { new ForbiddenException(), StatusCodes.Status403Forbidden },
         { new ConflictException("Duplicate"), StatusCodes.Status409Conflict },
         { new ValidationException("Title", "Required"), StatusCodes.Status400BadRequest },
