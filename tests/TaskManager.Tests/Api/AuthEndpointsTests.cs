@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using TaskManager.Application.Auth;
 using TaskManager.Application.Users;
 using TaskManager.Domain.Constants;
+using TaskManager.Infrastructure.Identity;
 using TaskManager.Tests.TestSupport;
 
 namespace TaskManager.Tests.Api;
@@ -111,17 +114,36 @@ public sealed class AuthEndpointsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Theory]
-    [InlineData("not-a-jwt")]
-    [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl")] // well-formed but signed with another key
-    public async Task Me_rejects_invalid_tokens(string token)
+    private async Task<HttpStatusCode> MeStatusAsync(string token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (await _client.SendAsync(request)).StatusCode;
+    }
 
-        var response = await _client.SendAsync(request);
+    [Fact]
+    public async Task Me_rejects_a_token_that_is_not_a_jwt()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync("not-a-jwt"));
+    }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    [Fact]
+    public async Task Me_rejects_an_otherwise_valid_token_signed_with_another_key()
+    {
+        var (_, user) = await factory.CreateUserClientAsync();
+        var jwt = factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+        var otherKey = new JwtOptions
+        {
+            Issuer = jwt.Issuer,
+            Audience = jwt.Audience,
+            SigningKey = "a-different-signing-key-of-at-least-32-chars",
+            AccessTokenMinutes = jwt.AccessTokenMinutes,
+        };
+        var forged = new JwtTokenService(Options.Create(otherKey), TimeProvider.System).CreateAccessToken(user, [Roles.User]).Token;
+
+        // Same user, claims and lifetime: only the signature differs, so that is what gets rejected.
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(factory.CreateToken(user, Roles.User)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(forged));
     }
 
     [Fact]

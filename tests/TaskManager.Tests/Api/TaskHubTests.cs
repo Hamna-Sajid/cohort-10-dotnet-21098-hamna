@@ -17,6 +17,7 @@ namespace TaskManager.Tests.Api;
 public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(1);
     private readonly List<Inbox> _inboxes = [];
 
     /// <summary>A live hub connection that collects every TaskChanged message.</summary>
@@ -41,15 +42,27 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
             }
         }
 
-        public bool HasAnyAbout(Guid taskId)
+        /// <summary>
+        /// Watches the inbox for the whole interval, so a message that arrives late still counts.
+        /// </summary>
+        public async Task<bool> HearsAboutWithinAsync(Guid taskId, TimeSpan interval)
         {
-            var found = false;
-            while (_messages.Reader.TryRead(out var message))
+            using var window = new CancellationTokenSource(interval);
+            try
             {
-                found |= message.TaskId == taskId;
+                while (true)
+                {
+                    var message = await _messages.Reader.ReadAsync(window.Token);
+                    if (message.TaskId == taskId)
+                    {
+                        return true;
+                    }
+                }
             }
-
-            return found;
+            catch (OperationCanceledException) when (window.IsCancellationRequested)
+            {
+                return false;
+            }
         }
 
         public ValueTask DisposeAsync() => Connection.DisposeAsync();
@@ -98,7 +111,7 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
 
         var message = await aliceInbox.NextAboutAsync(task.Id);
         Assert.Equal(new TaskChangedMessage("Created", task.Id, "Quarterly review", "Pending", adminUser.Id, adminUser.FullName), message);
-        Assert.False(bobInbox.HasAnyAbout(task.Id));
+        Assert.False(await bobInbox.HearsAboutWithinAsync(task.Id, Quiet));
     }
 
     [Fact]
