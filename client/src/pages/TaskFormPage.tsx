@@ -25,7 +25,9 @@ export function TaskFormPage() {
       </div>
     )
   }
-  if (id && existing.isError) {
+  // Only when nothing loaded: a failed background refetch keeps the old data, and swapping the
+  // form for an error then would throw away the user's unsaved edits.
+  if (id && existing.isError && !existing.data) {
     return (
       <div className="page">
         <ErrorNotice error={existing.error} />

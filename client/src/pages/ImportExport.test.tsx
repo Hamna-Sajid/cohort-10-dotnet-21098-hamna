@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fileNameFrom } from '../api/client'
@@ -161,5 +161,49 @@ describe('import page', () => {
     signIn(admin)
     renderWithProviders(<App />, { route: '/tasks/import' })
     expect(screen.getByText('Email of any user. Empty means you.')).toBeInTheDocument()
+  })
+})
+
+describe('import: one upload at a time', () => {
+  it('cannot start a second upload, or change the file, while one is running', async () => {
+    signIn()
+    const api = installFakeApi()
+    // Hold the upload open until the test lets it finish; every other call behaves as usual.
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const fake = api.fetchMock.getMockImplementation()
+    api.fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === 'POST' && String(input).endsWith('/tasks/import')) await held
+      return fake!(input, init)
+    })
+    renderWithProviders(<App />, { route: '/tasks/import' })
+    const picker = screen.getByLabelText(/Drop a .csv or .json file here/)
+
+    await userEvent.upload(picker, csvFile())
+    await userEvent.click(screen.getByRole('button', { name: 'Import tasks' }))
+
+    expect(screen.getByRole('button', { name: 'Filing…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled()
+    expect(picker).toBeDisabled()
+
+    release()
+    expect(await screen.findByText('2 tasks filed.')).toBeInTheDocument()
+    expect(api.callsTo('POST', '/tasks/import')).toHaveLength(1)
+  })
+
+  it('accepts the same file again after a rejected drop', async () => {
+    signIn()
+    installFakeApi()
+    renderWithProviders(<App />, { route: '/tasks/import' })
+    const picker = screen.getByLabelText<HTMLInputElement>(/Drop a .csv or .json file here/)
+    const tray = picker.closest('label') as HTMLElement
+
+    await userEvent.upload(picker, csvFile())
+    fireEvent.drop(tray, { dataTransfer: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a .csv or .json file.')
+    expect(picker.value).toBe('') // so picking tasks.csv again fires a change event
+    await userEvent.upload(picker, csvFile())
+    expect(screen.getByText('tasks.csv')).toBeInTheDocument()
   })
 })

@@ -26,8 +26,17 @@ public sealed partial class AdminSeeder(
             return;
         }
 
-        if (await userManager.FindByEmailAsync(config.Email) is not null)
+        var existing = await userManager.FindByEmailAsync(config.Email);
+        if (existing is not null)
         {
+            if (await IsUnfinishedDefaultAdminAsync(existing))
+            {
+                // An earlier start created the account but failed to add the role: finish it.
+                await AddAdminRoleAsync(existing);
+                LogRecovered(logger, existing.Id);
+                return;
+            }
+
             // Never promote an existing (self-registered) account to admin automatically.
             LogEmailTaken(logger);
             return;
@@ -48,15 +57,30 @@ public sealed partial class AdminSeeder(
                 "Could not create the default admin: " + string.Join(" ", created.Errors.Select(e => e.Description)));
         }
 
+        await AddAdminRoleAsync(admin);
+        LogCreated(logger, admin.Id);
+    }
+
+    /// <summary>
+    /// Only this seeder marks an email as confirmed; registration never does. A confirmed
+    /// account with no roles is therefore the seeder's own half-created admin, never a
+    /// self-registered user (those always have the User role and an unconfirmed email).
+    /// </summary>
+    private async Task<bool> IsUnfinishedDefaultAdminAsync(ApplicationUser user) =>
+        user.EmailConfirmed && (await userManager.GetRolesAsync(user)).Count == 0;
+
+    private async Task AddAdminRoleAsync(ApplicationUser admin)
+    {
         var addedToRole = await userManager.AddToRoleAsync(admin, Roles.Admin);
         if (!addedToRole.Succeeded)
         {
             throw new InvalidOperationException(
                 "Could not assign the Admin role: " + string.Join(" ", addedToRole.Errors.Select(e => e.Description)));
         }
-
-        LogCreated(logger, admin.Id);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Default admin {UserId} had no role after an interrupted start; Admin role added")]
+    private static partial void LogRecovered(ILogger logger, Guid userId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Default admin {UserId} created")]
     private static partial void LogCreated(ILogger logger, Guid userId);

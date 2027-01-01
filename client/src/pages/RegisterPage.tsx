@@ -20,7 +20,8 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false)
 
   const problems = passwordProblems(password)
-  const mismatch = confirm.length > 0 && confirm !== password
+  // Flag as soon as something is typed, and an empty confirmation once the form was submitted.
+  const mismatch = (confirm.length > 0 || touched) && confirm !== password
   const localErrors = {
     fullName: touched && fullName.trim().length < 2 ? 'Please enter your name.' : undefined,
     email: touched && !isEmail(email) ? 'Please enter a valid email address.' : undefined,

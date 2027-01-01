@@ -127,3 +127,47 @@ describe('task list', () => {
     expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled()
   })
 })
+
+describe('task list: keeping the URL and the screen in step', () => {
+  it('clears the search box when the Tasks link drops the search', async () => {
+    signIn()
+    installFakeApi({ tasks: [makeTask({ title: 'Pay rent' }), makeTask({ title: 'Book dentist' })] })
+    renderWithProviders(<App />, { route: '/tasks?search=rent' })
+    expect(await screen.findByText('Pay rent')).toBeInTheDocument()
+    expect(screen.getByLabelText('Search tasks')).toHaveValue('rent')
+
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Tasks' }))
+
+    expect(await screen.findByText('Book dentist')).toBeInTheDocument()
+    expect(screen.getByLabelText('Search tasks')).toHaveValue('')
+  })
+
+  it('keeps a filter picked while the search was still waiting to be sent', async () => {
+    signIn()
+    const api = installFakeApi({ tasks: [makeTask({ title: 'Pay rent', status: 'Pending' })] })
+    renderWithProviders(<App />, { route: '/tasks' })
+    await screen.findByText('Pay rent')
+
+    await userEvent.type(screen.getByLabelText('Search tasks'), 'rent')
+    await userEvent.click(screen.getByRole('radio', { name: 'Pending' }))
+
+    await waitFor(() =>
+      expect(api.callsTo('GET', '/tasks').some((c) => c.query.get('search') === 'rent')).toBe(true),
+    )
+    const last = api.callsTo('GET', '/tasks').at(-1)
+    expect(last?.query.get('search')).toBe('rent')
+    expect(last?.query.get('status')).toBe('Pending')
+    expect(screen.getByRole('radio', { name: 'Pending' })).toBeChecked()
+  })
+
+  it('moves back to the last page with cards when the current page is empty', async () => {
+    signIn()
+    const tasks = Array.from({ length: 13 }, (_, i) => makeTask({ title: `Task ${String(i + 1).padStart(2, '0')}` }))
+    installFakeApi({ tasks })
+    renderWithProviders(<App />, { route: '/tasks?page=3' })
+
+    expect(await screen.findByText('Task 13')).toBeInTheDocument()
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+    expect(screen.queryByText('No cards match.')).not.toBeInTheDocument()
+  })
+})

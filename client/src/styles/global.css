@@ -110,6 +110,25 @@ textarea {
   border: 0;
 }
 
+/* A visually-hidden link (the "Skip to content" link) shows itself on keyboard focus.
+   Links only: the file picker's hidden input must stay hidden when focused. */
+a.sr-only:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  width: auto;
+  height: auto;
+  padding: 0.5rem 0.85rem;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

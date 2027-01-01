@@ -50,6 +50,22 @@ describe('sign in', () => {
     expect(await screen.findByText('Sara')).toBeInTheDocument()
     expect(localStorage.getItem('ledger.session')).toContain('token')
   })
+
+  it('returns to the page the visitor was trying to open', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/api/auth/login')) return respond(200, authResponse)
+      if (url.includes('/api/categories')) return respond(200, [])
+      return respond(200, { items: [], page: 1, pageSize: 12, totalCount: 0, totalPages: 0 })
+    })
+    renderWithProviders(<App />, { route: '/tasks/import' })
+
+    await userEvent.type(screen.getByLabelText('Email'), 'sara@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'Passw0rdOk')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { name: 'File a stack' })).toBeInTheDocument()
+  })
 })
 
 describe('sign up', () => {
@@ -74,5 +90,19 @@ describe('sign up', () => {
     await userEvent.type(screen.getByLabelText('Confirm password'), 'Passw0rdNo')
 
     expect(screen.getByText('Passwords do not match.')).toBeInTheDocument()
+  })
+
+  it('flags an empty confirmation once the form is submitted', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    renderWithProviders(<App />, { route: '/register' })
+
+    await userEvent.type(screen.getByLabelText('Full name'), 'Sara Khan')
+    await userEvent.type(screen.getByLabelText('Email'), 'sara@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'Passw0rdOk')
+    expect(screen.queryByText('Passwords do not match.')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(screen.getByText('Passwords do not match.')).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

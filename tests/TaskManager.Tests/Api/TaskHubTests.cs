@@ -17,6 +17,7 @@ namespace TaskManager.Tests.Api;
 public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(1);
     private readonly List<Inbox> _inboxes = [];
 
     /// <summary>A live hub connection that collects every TaskChanged message.</summary>
@@ -41,15 +42,27 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
             }
         }
 
-        public bool HasAnyAbout(Guid taskId)
+        /// <summary>
+        /// Watches the inbox for the whole interval, so a message that arrives late still counts.
+        /// </summary>
+        public async Task<bool> HearsAboutWithinAsync(Guid taskId, TimeSpan interval)
         {
-            var found = false;
-            while (_messages.Reader.TryRead(out var message))
+            using var window = new CancellationTokenSource(interval);
+            try
             {
-                found |= message.TaskId == taskId;
+                while (true)
+                {
+                    var message = await _messages.Reader.ReadAsync(window.Token);
+                    if (message.TaskId == taskId)
+                    {
+                        return true;
+                    }
+                }
             }
-
-            return found;
+            catch (OperationCanceledException) when (window.IsCancellationRequested)
+            {
+                return false;
+            }
         }
 
         public ValueTask DisposeAsync() => Connection.DisposeAsync();
@@ -98,7 +111,7 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
 
         var message = await aliceInbox.NextAboutAsync(task.Id);
         Assert.Equal(new TaskChangedMessage("Created", task.Id, "Quarterly review", "Pending", adminUser.Id, adminUser.FullName), message);
-        Assert.False(bobInbox.HasAnyAbout(task.Id));
+        Assert.False(await bobInbox.HearsAboutWithinAsync(task.Id, Quiet));
     }
 
     [Fact]
@@ -117,7 +130,7 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_reassigned_task_is_announced_to_the_previous_assignee_too()
+    public async Task A_reassigned_task_tells_the_previous_assignee_only_that_it_left_their_list()
     {
         var (admin, _) = await factory.CreateAdminClientAsync();
         var (_, alice) = await factory.CreateUserClientAsync();
@@ -127,10 +140,12 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
         var bobInbox = await ListenAsAsync(bob, Roles.User);
 
         await admin.PutJsonAsync($"/api/tasks/{task.Id}",
-            new UpdateTaskRequest("Handover", null, TaskPriority.Medium, TaskItemStatus.Pending, null, null, bob.Id));
+            new UpdateTaskRequest("New private title", null, TaskPriority.Medium, TaskItemStatus.Pending, null, null, bob.Id));
 
-        Assert.Equal("Updated", (await aliceInbox.NextAboutAsync(task.Id)).Kind);
-        Assert.Equal("Updated", (await bobInbox.NextAboutAsync(task.Id)).Kind);
+        var toAlice = await aliceInbox.NextAboutAsync(task.Id);
+        Assert.Equal(("Unassigned", string.Empty), (toAlice.Kind, toAlice.Title));
+        var toBob = await bobInbox.NextAboutAsync(task.Id);
+        Assert.Equal(("Updated", "New private title"), (toBob.Kind, toBob.Title));
     }
 
     [Fact]

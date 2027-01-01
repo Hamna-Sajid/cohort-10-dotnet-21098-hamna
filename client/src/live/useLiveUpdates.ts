@@ -9,7 +9,7 @@ import { connectToTaskHub, type LiveStatus, type TaskChangedMessage } from './co
 export interface LiveNotice {
   id: number
   text: string
-  /** Where the notice leads; absent for deleted tasks. */
+  /** Where the notice leads; absent for deleted tasks and tasks reassigned away from you. */
   href?: string
 }
 
@@ -28,13 +28,15 @@ export function describeChange(message: TaskChangedMessage): string {
       return `${who} deleted ${what}`
     case 'Imported':
       return `${who} imported ${pluralize(message.count, 'task')}`
+    case 'Unassigned':
+      return `${who} reassigned one of your tasks to someone else`
     default:
       return `${who} edited ${what}`
   }
 }
 
 function linkFor(message: TaskChangedMessage): string | undefined {
-  if (message.kind === 'Deleted') return undefined
+  if (message.kind === 'Deleted' || message.kind === 'Unassigned') return undefined
   if (message.kind === 'Imported') return '/tasks'
   return `/tasks/${message.taskId}`
 }

@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using TaskManager.Application.Auth;
 using TaskManager.Application.Common.Exceptions;
 using TaskManager.Application.Common.Interfaces;
 using TaskManager.Domain.Constants;
+using TaskManager.Domain.Entities;
 using TaskManager.Tests.TestSupport;
 
 namespace TaskManager.Tests.Application;
@@ -13,7 +15,7 @@ public class AuthServiceTests
     private const string ValidPassword = "Passw0rdOk";
 
     private static AuthService CreateService(IdentityTestHost host) =>
-        new(host.UserManager, host.Get<ITokenService>(), NullLogger<AuthService>.Instance);
+        new(host.UserManager, host.Get<ITokenService>(), host.Get<IServiceScopeFactory>(), NullLogger<AuthService>.Instance);
 
     private static RegisterRequest Registration(string email = "sara@example.com", string password = ValidPassword) =>
         new("Sara Khan", email, password);
@@ -143,5 +145,48 @@ public class AuthServiceTests
 
         var user = await host.UserManager.FindByEmailAsync("sara@example.com");
         Assert.Equal(0, await host.UserManager.GetAccessFailedCountAsync(user!));
+    }
+
+    [Fact]
+    public async Task Registration_that_cannot_add_the_role_leaves_no_account_behind()
+    {
+        await using var host = new IdentityTestHost();
+        var roles = host.Get<RoleManager<IdentityRole<Guid>>>();
+        await roles.DeleteAsync((await roles.FindByNameAsync(Roles.User))!);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateService(host).RegisterAsync(Registration()));
+
+        await using var check = host.Get<IServiceScopeFactory>().CreateAsyncScope();
+        var users = check.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.Null(await users.FindByEmailAsync("sara@example.com"));
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_at_the_same_moment_are_all_counted()
+    {
+        await using var host = new IdentityTestHost();
+        await CreateService(host).RegisterAsync(Registration());
+        var scopes = host.Get<IServiceScopeFactory>();
+
+        // Request B loads the user before request A records its failure, so B holds a stale
+        // concurrency stamp when it records its own: the collision two parallel requests hit.
+        await using var scopeA = scopes.CreateAsyncScope();
+        await using var scopeB = scopes.CreateAsyncScope();
+        var managerB = scopeB.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        await managerB.FindByEmailAsync("sara@example.com");
+
+        foreach (var scope in new[] { scopeA, scopeB })
+        {
+            var service = new AuthService(
+                scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+                host.Get<ITokenService>(), scopes, NullLogger<AuthService>.Instance);
+            await Assert.ThrowsAsync<UnauthorizedException>(
+                () => service.LoginAsync(new LoginRequest("sara@example.com", "Wr0ngPassword")));
+        }
+
+        await using var check = scopes.CreateAsyncScope();
+        var users = check.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var stored = await users.FindByEmailAsync("sara@example.com");
+        Assert.Equal(2, await users.GetAccessFailedCountAsync(stored!));
     }
 }

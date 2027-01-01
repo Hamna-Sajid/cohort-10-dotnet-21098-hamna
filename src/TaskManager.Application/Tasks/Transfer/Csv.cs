@@ -29,12 +29,21 @@ public static class Csv
     /// <summary>
     /// Spreadsheet apps run cells starting with = + - @ as formulas ("CSV injection").
     /// Such values are written with a leading apostrophe, which <see cref="Unprotect"/> removes.
+    /// A value that already starts with apostrophes before a formula character (e.g. <c>'=x</c>)
+    /// gets one more, so <see cref="Unprotect"/> always gives back exactly the original text.
     /// </summary>
     public static string Protect(string value) =>
-        value.Length > 0 && FormulaStarts.Contains(value[0]) ? "'" + value : value;
+        NeedsPrefix(value) ? "'" + value : value;
 
     public static string Unprotect(string value) =>
-        value.Length > 1 && value[0] == '\'' && FormulaStarts.Contains(value[1]) ? value[1..] : value;
+        value.Length > 1 && value[0] == '\'' && NeedsPrefix(value[1..]) ? value[1..] : value;
+
+    /// <summary>True when the value, after any leading apostrophes, starts with a formula character.</summary>
+    private static bool NeedsPrefix(string value)
+    {
+        var rest = value.TrimStart('\'');
+        return rest.Length > 0 && FormulaStarts.Contains(rest[0]);
+    }
 
     /// <summary>Reads every record; the first one is the header. Blank lines are skipped.</summary>
     public static (IReadOnlyList<string> Header, IReadOnlyList<CsvRow> Rows) Read(TextReader reader)
@@ -54,6 +63,7 @@ public static class Csv
         private readonly List<string> _cells = [];
         private readonly StringBuilder _cell = new();
         private bool _inQuotes;
+        private bool _recordHasQuotes;
         private int _line = 1;
         private int _recordLine = 1;
 
@@ -77,7 +87,7 @@ public static class Csv
                 throw new FormatException($"A quoted value starting on line {_recordLine} is never closed.");
             }
 
-            if (_cell.Length > 0 || _cells.Count > 0)
+            if (_cell.Length > 0 || _cells.Count > 0 || _recordHasQuotes)
             {
                 EndRecord();
             }
@@ -113,6 +123,7 @@ public static class Csv
             {
                 case '"' when _cell.Length == 0:
                     _inQuotes = true;
+                    _recordHasQuotes = true;
                     break;
                 case ',':
                     EndCell();
@@ -139,12 +150,16 @@ public static class Csv
         private void EndRecord()
         {
             EndCell();
-            if (_cells.Count > 1 || _cells[0].Length > 0)
+
+            // Only truly blank lines are skipped; a quoted empty record ("") is a real row
+            // and must reach validation (for example, to report its missing title).
+            if (_cells.Count > 1 || _cells[0].Length > 0 || _recordHasQuotes)
             {
                 _records.Add(new CsvRow(_recordLine, [.. _cells]));
             }
 
             _cells.Clear();
+            _recordHasQuotes = false;
         }
     }
 

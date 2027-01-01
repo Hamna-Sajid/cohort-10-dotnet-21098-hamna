@@ -94,7 +94,15 @@ public sealed partial class TaskService(
         await db.SaveChangesAsync(cancellationToken);
 
         LogTaskUpdated(logger, task.Id, currentUser.UserId);
-        await NotifyAsync(TaskChangeKind.Updated, task, [assigneeId, previousAssigneeId]);
+        await NotifyAsync(TaskChangeKind.Updated, task, [assigneeId]);
+        if (previousAssigneeId != assigneeId)
+        {
+            // The previous assignee can no longer see the task, so they get only its id.
+            await notifier.NotifyAsync(
+                new TaskChange(TaskChangeKind.Unassigned, task.Id, string.Empty, default, [previousAssigneeId]),
+                CancellationToken.None);
+        }
+
         return await GetTaskAsync(task.Id, cancellationToken);
     }
 

@@ -77,15 +77,26 @@ async function send(path: string, { method = 'GET', body, signal }: RequestOptio
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
-  if (response.status === 401 && token) onUnauthorized()
+  // A request from an earlier session (the user signed out and in meanwhile) must not end the new one.
+  if (response.status === 401 && token && token === accessToken) onUnauthorized()
   if (!response.ok) throw await toApiError(response)
   return response
+}
+
+/** Reads a response body, reporting a connection that drops mid-body like one that never connected. */
+async function readBody<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read()
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError(0, 'The response was cut off. Check your connection and try again.')
+  }
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await send(path, options, 'application/json')
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  return (await readBody(() => response.json())) as T
 }
 
 export interface DownloadedFile {
@@ -96,7 +107,7 @@ export interface DownloadedFile {
 /** Fetches a file download, keeping the name the server suggests in Content-Disposition. */
 export async function requestFile(path: string, fallbackName: string): Promise<DownloadedFile> {
   const response = await send(path, {}, '*/*')
-  return { blob: await response.blob(), fileName: fileNameFrom(response.headers.get('Content-Disposition')) ?? fallbackName }
+  return { blob: await readBody(() => response.blob()), fileName: fileNameFrom(response.headers.get('Content-Disposition')) ?? fallbackName }
 }
 
 /** Reads filename*= (RFC 5987) or filename= from a Content-Disposition header. */

@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getAccessToken } from './client'
 import { authApi, categoriesApi, dashboardApi, tasksApi, usersApi } from './endpoints'
 import type { Task, TaskInput, TaskQuery, TaskStatus } from './types'
 
@@ -47,6 +48,18 @@ export const useUsers = (enabled: boolean) =>
     staleTime: 60_000,
   })
 
+/**
+ * Mutation options that remember which session started the call. Signing out clears the cache
+ * but cannot stop a request already in flight, so a result that lands after the session changed
+ * is dropped instead of being cached where the next user could see it.
+ */
+const sameSession = {
+  onMutate: () => ({ token: getAccessToken() }),
+}
+
+const stillSameSession = (context: { token: string | null } | undefined) =>
+  context !== undefined && context.token === getAccessToken()
+
 /** Any change to a task can move dashboard counts and list membership. */
 function useInvalidateTasks() {
   const client = useQueryClient()
@@ -61,19 +74,28 @@ function useInvalidateTasks() {
 
 export function useCreateTask() {
   const invalidate = useInvalidateTasks()
-  return useMutation({ mutationFn: (input: TaskInput) => tasksApi.create(input), onSuccess: invalidate })
+  return useMutation({
+    ...sameSession,
+    mutationFn: (input: TaskInput) => tasksApi.create(input),
+    onSuccess: (task, _input, context) => (stillSameSession(context) ? invalidate(task) : undefined),
+  })
 }
 
 export function useUpdateTask(id: string) {
   const invalidate = useInvalidateTasks()
-  return useMutation({ mutationFn: (input: TaskInput) => tasksApi.update(id, input), onSuccess: invalidate })
+  return useMutation({
+    ...sameSession,
+    mutationFn: (input: TaskInput) => tasksApi.update(id, input),
+    onSuccess: (task, _input, context) => (stillSameSession(context) ? invalidate(task) : undefined),
+  })
 }
 
 export function useSetTaskStatus() {
   const invalidate = useInvalidateTasks()
   return useMutation({
+    ...sameSession,
     mutationFn: ({ id, status }: { id: string; status: TaskStatus }) => tasksApi.setStatus(id, status),
-    onSuccess: invalidate,
+    onSuccess: (task, _input, context) => (stillSameSession(context) ? invalidate(task) : undefined),
   })
 }
 
@@ -81,8 +103,10 @@ export function useDeleteTask() {
   const client = useQueryClient()
   const invalidate = useInvalidateTasks()
   return useMutation({
+    ...sameSession,
     mutationFn: (id: string) => tasksApi.remove(id),
-    onSuccess: async (_data, id) => {
+    onSuccess: async (_data, id, context) => {
+      if (!stillSameSession(context)) return
       client.removeQueries({ queryKey: queryKeys.task(id) })
       await invalidate()
     },
@@ -91,5 +115,9 @@ export function useDeleteTask() {
 
 export function useImportTasks() {
   const invalidate = useInvalidateTasks()
-  return useMutation({ mutationFn: (file: File) => tasksApi.importFile(file), onSuccess: () => invalidate() })
+  return useMutation({
+    ...sameSession,
+    mutationFn: (file: File) => tasksApi.importFile(file),
+    onSuccess: (_result, _file, context) => (stillSameSession(context) ? invalidate() : undefined),
+  })
 }

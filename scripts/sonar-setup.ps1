@@ -103,19 +103,31 @@ $gates = Invoke-RestMethod "$Url/api/qualitygates/list" -Headers $admin
 $gate = $gates.qualitygates | Where-Object { $_.name -eq $GateName }
 if (-not $gate) {
     Invoke-RestMethod "$Url/api/qualitygates/create" -Method Post -Headers $admin -Body @{ name = $GateName } | Out-Null
-    $conditions = @(
-        @{ metric = 'coverage'; op = 'LT'; error = '80' },
-        @{ metric = 'duplicated_lines_density'; op = 'GT'; error = '3' },
-        @{ metric = 'reliability_rating'; op = 'GT'; error = '1' },
-        @{ metric = 'security_rating'; op = 'GT'; error = '1' },
-        @{ metric = 'sqale_rating'; op = 'GT'; error = '1' },
-        @{ metric = 'security_hotspots_reviewed'; op = 'LT'; error = '100' }
-    )
-    foreach ($condition in $conditions) {
+    Write-Host "Created the quality gate '$GateName'."
+}
+
+# Conditions are checked on every run, not only when the gate is new, so a run that stopped
+# halfway is completed next time and existing conditions are never duplicated.
+$conditions = @(
+    @{ metric = 'coverage'; op = 'LT'; error = '80' },
+    @{ metric = 'duplicated_lines_density'; op = 'GT'; error = '3' },
+    @{ metric = 'reliability_rating'; op = 'GT'; error = '1' },
+    @{ metric = 'security_rating'; op = 'GT'; error = '1' },
+    @{ metric = 'sqale_rating'; op = 'GT'; error = '1' },
+    @{ metric = 'security_hotspots_reviewed'; op = 'LT'; error = '100' }
+)
+$existing = (Invoke-RestMethod "$Url/api/qualitygates/show?name=$GateName" -Headers $admin).conditions
+foreach ($condition in $conditions) {
+    $current = $existing | Where-Object { $_.metric -eq $condition.metric } | Select-Object -First 1
+    if (-not $current) {
         Invoke-RestMethod "$Url/api/qualitygates/create_condition" -Method Post -Headers $admin `
             -Body ($condition + @{ gateName = $GateName }) | Out-Null
+        Write-Host "Added the '$($condition.metric)' condition to '$GateName'."
+    } elseif ($current.op -ne $condition.op -or "$($current.error)" -ne $condition.error) {
+        Invoke-RestMethod "$Url/api/qualitygates/update_condition" -Method Post -Headers $admin `
+            -Body ($condition + @{ id = $current.id }) | Out-Null
+        Write-Host "Updated the '$($condition.metric)' condition on '$GateName'."
     }
-    Write-Host "Created the quality gate '$GateName'."
 }
 foreach ($project in $projects) {
     Invoke-RestMethod "$Url/api/qualitygates/select" -Method Post -Headers $admin `

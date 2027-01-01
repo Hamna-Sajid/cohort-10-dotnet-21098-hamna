@@ -42,9 +42,17 @@ export function ImportPage() {
   const rowErrors = error ? Object.entries(error.fieldErrors).filter(([key]) => key !== 'file') : []
   const fileError = problem ?? error?.field('file')
 
+  const uploading = importTasks.isPending
+
   function choose(next: File | undefined) {
+    // reset() would hide a running upload without cancelling it, and re-enable Import: a second
+    // click would then file the same tasks twice. The file stays put until the upload finishes.
+    if (uploading) return
     importTasks.reset()
     setFile(null)
+    // Keep the native input in step with the chosen file. Otherwise, after a rejected drop it still
+    // holds the earlier file, and picking that same file again fires no change event.
+    if (input.current) input.current.value = ''
     if (!next) return
     if (!ACCEPTED.test(next.name)) return setProblem('Choose a .csv or .json file.')
     if (next.size > MAX_BYTES) return setProblem('The file is larger than 1 MB.')
@@ -89,6 +97,7 @@ export function ImportPage() {
               className="sr-only"
               accept=".csv,.json,text/csv,application/json"
               onChange={(e) => choose(e.target.files?.[0])}
+              disabled={uploading}
               aria-describedby="tray-hint"
             />
             <span className="tray__eyebrow">In-tray</span>
@@ -114,20 +123,13 @@ export function ImportPage() {
             <button
               type="button"
               className="btn btn--primary"
-              disabled={!file || importTasks.isPending}
+              disabled={!file || uploading}
               onClick={() => file && importTasks.mutate(file)}
             >
-              {importTasks.isPending ? 'Filing…' : 'Import tasks'}
+              {uploading ? 'Filing…' : 'Import tasks'}
             </button>
             {file && (
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => {
-                  choose(undefined)
-                  if (input.current) input.current.value = ''
-                }}
-              >
+              <button type="button" className="btn btn--ghost" disabled={uploading} onClick={() => choose(undefined)}>
                 Clear
               </button>
             )}

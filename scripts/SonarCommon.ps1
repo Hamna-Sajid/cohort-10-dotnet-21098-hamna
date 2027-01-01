@@ -3,10 +3,19 @@
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $EnvFile = Join-Path $RepoRoot '.env'
 
+# .env is read and written as UTF-8 without a byte-order mark (what Docker Compose expects), so
+# saving one setting never changes the characters of another, such as MSSQL_SA_PASSWORD.
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+function Read-DotEnvLines {
+    if (Test-Path $EnvFile) { return @([System.IO.File]::ReadAllLines($EnvFile, $Utf8NoBom)) }
+    return @()
+}
+
 function Read-DotEnv {
     $values = @{}
     if (Test-Path $EnvFile) {
-        foreach ($line in Get-Content $EnvFile) {
+        foreach ($line in Read-DotEnvLines) {
             if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$') {
                 $values[$Matches[1]] = $Matches[2]
             }
@@ -16,14 +25,12 @@ function Read-DotEnv {
 }
 
 function Set-DotEnvValue([string]$Name, [string]$Value) {
-    $lines = @()
-    if (Test-Path $EnvFile) { $lines = @(Get-Content $EnvFile) }
     $found = $false
-    $lines = $lines | ForEach-Object {
+    $lines = @(Read-DotEnvLines | ForEach-Object {
         if ($_ -match "^\s*$Name\s*=") { $found = $true; "$Name=$Value" } else { $_ }
-    }
-    if (-not $found) { $lines = @($lines) + "$Name=$Value" }
-    Set-Content -Path $EnvFile -Value $lines -Encoding ascii
+    })
+    if (-not $found) { $lines = $lines + "$Name=$Value" }
+    [System.IO.File]::WriteAllLines($EnvFile, [string[]]$lines, $Utf8NoBom)
 }
 
 function Get-SonarUrl {
