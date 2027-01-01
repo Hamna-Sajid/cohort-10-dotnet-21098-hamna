@@ -24,7 +24,11 @@ public sealed partial class SignalRTaskNotifier(
             actor?.Identity?.Name,
             change.Count);
 
-        var groups = change.AffectedUserIds.Select(TaskHub.UserGroup).Append(TaskHub.AdminsGroup).ToList();
+        var groups = change.AffectedUserIds.Select(TaskHub.UserGroup).ToList();
+        if (change.Kind != TaskChangeKind.Unassigned)
+        {
+            groups.Add(TaskHub.AdminsGroup);
+        }
 
         try
         {

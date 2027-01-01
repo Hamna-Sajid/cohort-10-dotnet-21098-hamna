@@ -111,6 +111,18 @@ describe('live updates', () => {
     expect(notice).not.toBeInTheDocument()
   })
 
+  it('says a task was reassigned away without linking to it or showing its title', async () => {
+    signIn()
+    installFakeApi()
+    renderWithProviders(<App />, { route: '/' })
+    await screen.findByText('A clear page.')
+
+    liveHub.emit({ kind: 'Unassigned', taskId: 'moved', title: '' })
+
+    expect(within(notices()).getByText('Ada Admin reassigned one of your tasks to someone else')).toBeInTheDocument()
+    expect(within(notices()).queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('links an import notice to the task list', async () => {
     signIn()
     installFakeApi()

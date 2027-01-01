@@ -243,7 +243,7 @@ public sealed partial class TaskTransferService(
             .ToDictionary(u => u.Email!, u => u.Id, StringComparer.OrdinalIgnoreCase);
     }
 
-    private static string? Clean(string? value) => value is null ? null : Csv.Unprotect(value.Trim());
+    private static string? Clean(string? value) => value?.Trim();
 
     /// <summary>Accepts the enum name in any case and with spaces, e.g. "InProgress" or "in progress".</summary>
     private static T ParseEnum<T>(string? value, T fallback, string field, List<string> problems)
@@ -258,7 +258,7 @@ public sealed partial class TaskTransferService(
         var compact = text.Replace(" ", string.Empty, StringComparison.Ordinal)
             .Replace("_", string.Empty, StringComparison.Ordinal)
             .Replace("-", string.Empty, StringComparison.Ordinal);
-        if (!char.IsDigit(compact[0]) && Enum.TryParse<T>(compact, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
+        if (compact.Length > 0 && !char.IsDigit(compact[0]) && Enum.TryParse<T>(compact, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
         {
             return parsed;
         }
@@ -314,7 +314,8 @@ public sealed partial class TaskTransferService(
         return records
             .Select(r => new ImportRow(
                 $"Row {r.Line}",
-                column => index.TryGetValue(column, out var i) && i < r.Cells.Count ? r.Cells[i] : null))
+                // The formula-protection apostrophe is a CSV-only encoding, so it is undone here, not for JSON.
+                column => index.TryGetValue(column, out var i) && i < r.Cells.Count ? Csv.Unprotect(r.Cells[i].Trim()) : null))
             .ToList();
     }
 

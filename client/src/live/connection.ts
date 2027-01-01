@@ -6,7 +6,8 @@ export type LiveStatus = 'connecting' | 'live' | 'reconnecting' | 'offline'
 
 /** Pushed by the API (TaskHub) when a task the user can see changes. */
 export interface TaskChangedMessage {
-  kind: 'Created' | 'Updated' | 'StatusChanged' | 'Deleted' | 'Imported'
+  /** Unassigned: the task was reassigned away from you; only taskId is filled in. */
+  kind: 'Created' | 'Updated' | 'StatusChanged' | 'Deleted' | 'Imported' | 'Unassigned'
   taskId: string
   title: string
   status: TaskStatus

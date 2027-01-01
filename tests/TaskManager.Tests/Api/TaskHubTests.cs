@@ -117,7 +117,7 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_reassigned_task_is_announced_to_the_previous_assignee_too()
+    public async Task A_reassigned_task_tells_the_previous_assignee_only_that_it_left_their_list()
     {
         var (admin, _) = await factory.CreateAdminClientAsync();
         var (_, alice) = await factory.CreateUserClientAsync();
@@ -127,10 +127,12 @@ public sealed class TaskHubTests(ApiFactory factory) : IAsyncLifetime
         var bobInbox = await ListenAsAsync(bob, Roles.User);
 
         await admin.PutJsonAsync($"/api/tasks/{task.Id}",
-            new UpdateTaskRequest("Handover", null, TaskPriority.Medium, TaskItemStatus.Pending, null, null, bob.Id));
+            new UpdateTaskRequest("New private title", null, TaskPriority.Medium, TaskItemStatus.Pending, null, null, bob.Id));
 
-        Assert.Equal("Updated", (await aliceInbox.NextAboutAsync(task.Id)).Kind);
-        Assert.Equal("Updated", (await bobInbox.NextAboutAsync(task.Id)).Kind);
+        var toAlice = await aliceInbox.NextAboutAsync(task.Id);
+        Assert.Equal(("Unassigned", string.Empty), (toAlice.Kind, toAlice.Title));
+        var toBob = await bobInbox.NextAboutAsync(task.Id);
+        Assert.Equal(("Updated", "New private title"), (toBob.Kind, toBob.Title));
     }
 
     [Fact]

@@ -32,16 +32,24 @@ public sealed class TaskNotificationTests
     }
 
     [Fact]
-    public async Task Reassigning_notifies_both_the_old_and_the_new_assignee()
+    public async Task Reassigning_sends_the_new_content_only_to_the_new_assignee()
     {
         await using var host = new TaskTestHost();
         var task = await host.CreateAsync("Hand over");
         host.ActAsAdmin();
+        host.Notifications.Clear();
 
-        await host.Tasks.UpdateTaskAsync(task.Id, new UpdateTaskRequest("Hand over", null, TaskPriority.Medium, TaskItemStatus.Pending, null, null, host.Bob.Id));
+        await host.Tasks.UpdateTaskAsync(task.Id, new UpdateTaskRequest("Secret new title", null, TaskPriority.Medium, TaskItemStatus.Pending, null, null, host.Bob.Id));
 
-        Assert.Equal(TaskChangeKind.Updated, host.Notifications.Last.Kind);
-        Assert.Equal(new[] { host.Bob.Id, host.Alice.Id }, host.Notifications.Last.AffectedUserIds);
+        Assert.Equal(2, host.Notifications.Changes.Count);
+        var updated = host.Notifications.Changes[0];
+        Assert.Equal((TaskChangeKind.Updated, "Secret new title"), (updated.Kind, updated.Title));
+        Assert.Equal(new[] { host.Bob.Id }, updated.AffectedUserIds);
+
+        // The previous assignee is told only that the task left their list: no title, no status.
+        var unassigned = host.Notifications.Changes[1];
+        Assert.Equal((TaskChangeKind.Unassigned, task.Id, string.Empty), (unassigned.Kind, unassigned.TaskId, unassigned.Title));
+        Assert.Equal(new[] { host.Alice.Id }, unassigned.AffectedUserIds);
     }
 
     [Fact]
