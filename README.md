@@ -188,6 +188,3 @@ dotnet ef database update      --project src/TaskManager.Infrastructure --startu
 - Serilog writes to the console and to `src/TaskManager.Api/logs/taskmanager-<date>.log` (kept 14 days). Configure it in the `Serilog` section of `appsettings.json`.
 - Every unhandled exception becomes an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) ProblemDetails response and is logged. Expected errors (`AppException` subclasses) map to 400/403/404/409; anything else is a 500 whose details are hidden outside Development.
 
-## Branching
-
-`main` ← `develop` ← `feature/*`. Feature branches are merged into `develop`; `develop` is merged into `main` through a pull request.
