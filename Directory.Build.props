@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared settings for every project in the solution. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- Lets the test project use internal members (e.g. message constants) without making them public. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'TaskManager.Tests'">
+    <InternalsVisibleTo Include="TaskManager.Tests" />
+  </ItemGroup>
+</Project>
