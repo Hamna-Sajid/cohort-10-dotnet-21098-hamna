@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
-import { admin, installFakeApi, json, makeTask, signIn } from '../test/fakeApi'
+import { admin, installFakeApi, json, makeTask, problem, signIn } from '../test/fakeApi'
 import { renderWithProviders } from '../test/renderApp'
 
 afterEach(() => vi.restoreAllMocks())
@@ -115,5 +115,59 @@ describe('session handling', () => {
 
     expect(await screen.findByText('Error 404')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the overview' })).toHaveAttribute('href', '/')
+  })
+})
+
+describe('failed requests are reported, not shown as empty', () => {
+  it('shows an error instead of "nothing waiting" when the task lists cannot load', async () => {
+    signIn()
+    const api = installFakeApi({ tasks: [makeTask({ title: 'Hidden', status: 'Completed' })] })
+    api.on('GET', /^\/tasks$/, () => problem(500, 'The task list is down.'))
+    renderWithProviders(<App />, { route: '/' })
+
+    const upNext = await screen.findByRole('region', { name: 'Up next' })
+    expect(await within(upNext).findByRole('alert')).toHaveTextContent('The task list is down.')
+    expect(screen.queryByText('A clear page.')).not.toBeInTheDocument()
+    const finished = screen.getByRole('region', { name: 'Recently struck through' })
+    expect(within(finished).getByRole('alert')).toHaveTextContent('The task list is down.')
+    expect(screen.queryByText('Completed tasks will collect here.')).not.toBeInTheDocument()
+  })
+
+  it('says "Up next" may be incomplete when only one open status failed', async () => {
+    signIn()
+    const api = installFakeApi({ tasks: [makeTask({ title: 'Started thing', status: 'InProgress' })] })
+    api.on('GET', /^\/tasks$/, (call) =>
+      call.query.get('status') === 'Pending' ? problem(500, 'Pending tasks are down.') : undefined,
+    )
+    renderWithProviders(<App />, { route: '/' })
+
+    const upNext = await screen.findByRole('region', { name: 'Up next' })
+    expect(await within(upNext).findByText('Started thing')).toBeInTheDocument()
+    expect(within(upNext).getByRole('alert')).toHaveTextContent('Some tasks may be missing from this list.')
+  })
+
+  it('keeps Sign out on the profile page when the profile cannot load', async () => {
+    signIn()
+    const api = installFakeApi()
+    api.on('GET', /^\/auth\/me$/, () => problem(500, 'Profile is down.'))
+    renderWithProviders(<App />, { route: '/profile' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Profile is down.')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('explains missing task counts on the member card', async () => {
+    signIn()
+    const api = installFakeApi()
+    api.on('GET', /^\/auth\/me$/, () =>
+      json(200, { id: 'u-sara', fullName: 'Sara Khan', email: 'sara@example.com', roles: ['User'], createdAt: '2026-11-01T09:00:00Z' }),
+    )
+    api.on('GET', /^\/dashboard\/summary$/, () => problem(500, 'Counts are down.'))
+    renderWithProviders(<App />, { route: '/profile' })
+
+    const card = await screen.findByRole('article', { name: 'User details' })
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Task counts are not available.')
   })
 })

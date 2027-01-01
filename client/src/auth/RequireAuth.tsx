@@ -12,8 +12,14 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/** Keeps signed-in users away from the login and sign-up pages. */
+/**
+ * Keeps signed-in users away from the login and sign-up pages. It sends them where the login
+ * page would: this guard can render before the login page's own navigation runs, and going to
+ * "/" here would replace the page the user was trying to reach.
+ */
 export function RedirectIfSignedIn() {
   const { user } = useAuth()
-  return user ? <Navigate to="/" replace /> : <Outlet />
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  return user ? <Navigate to={from} replace /> : <Outlet />
 }

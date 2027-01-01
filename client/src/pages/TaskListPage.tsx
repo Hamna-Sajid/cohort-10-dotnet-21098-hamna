@@ -49,16 +49,48 @@ export function TaskListPage() {
     )
   }
 
+  // The delayed search runs the latest update, not the one from the render where the user typed:
+  // that older closure holds older search params and would undo filters picked meanwhile.
+  const latestUpdate = useRef(update)
+  useEffect(() => {
+    latestUpdate.current = update
+  })
+
   // Search is typed locally and pushed to the URL once the user pauses typing.
-  const [search, setSearch] = useState(query.search ?? '')
+  const urlSearch = query.search ?? ''
+  const [search, setSearch] = useState(urlSearch)
   const searchTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(searchTimer.current), [])
+
+  // The URL can change the search from outside (the Tasks link, back/forward): the box follows it.
+  // When the change came from our own debounce the box already matches, so typing is not disturbed.
+  const [syncedSearch, setSyncedSearch] = useState(urlSearch)
+  if (syncedSearch !== urlSearch) {
+    setSyncedSearch(urlSearch)
+    if (search.trim() !== urlSearch) setSearch(urlSearch)
+  }
+  // ...and keystrokes still waiting from before that change are dropped, so they cannot bring
+  // the old search back.
+  useEffect(() => window.clearTimeout(searchTimer.current), [urlSearch])
 
   function handleSearchChange(value: string) {
     setSearch(value)
     window.clearTimeout(searchTimer.current)
-    searchTimer.current = window.setTimeout(() => update({ search: value.trim() }), 350)
+    searchTimer.current = window.setTimeout(() => latestUpdate.current({ search: value.trim() }), 350)
   }
+
+  // A page can empty out under the user (the last card on it changed status or was deleted) while
+  // earlier pages still hold matches: move to the last page that has any, keeping the filters.
+  const lastPage = tasks.data?.totalPages ?? 0
+  const pastTheEnd =
+    tasks.data !== undefined &&
+    !tasks.isPlaceholderData &&
+    tasks.data.items.length === 0 &&
+    tasks.data.totalCount > 0 &&
+    (query.page ?? 1) > lastPage
+  useEffect(() => {
+    if (pastTheEnd) latestUpdate.current({ page: lastPage > 1 ? String(lastPage) : undefined }, false)
+  }, [pastTheEnd, lastPage])
 
   function clearFilters() {
     window.clearTimeout(searchTimer.current)
@@ -73,6 +105,7 @@ export function TaskListPage() {
   function renderResults() {
     if (tasks.isPending) return <Loading label="Fetching cards" />
     if (tasks.isError) return <ErrorNotice error={tasks.error} />
+    if (pastTheEnd) return <Loading label="Fetching cards" />
     if (tasks.data.items.length === 0 && filtered) {
       return (
         <EmptyState

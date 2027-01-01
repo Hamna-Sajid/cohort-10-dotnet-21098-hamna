@@ -20,7 +20,7 @@ export interface TaskChangedMessage {
 export interface LiveHandlers {
   onTaskChanged: (message: TaskChangedMessage) => void
   onStatus: (status: LiveStatus) => void
-  /** After a reconnect: messages may have been missed while offline. */
+  /** After every successful start or reconnect: messages may have been missed before it. */
   onResync: () => void
 }
 
@@ -53,30 +53,34 @@ export function connectToTaskHub(getToken: () => string | null, handlers: LiveHa
   connection.onclose(() => {
     if (stopped) return
     handlers.onStatus('offline')
-    scheduleStart(true)
+    scheduleStart()
   })
 
-  function scheduleStart(resync: boolean) {
+  function scheduleStart() {
     window.clearTimeout(retryTimer)
-    retryTimer = window.setTimeout(() => void start(resync), RETRY_AFTER_MS)
+    retryTimer = window.setTimeout(() => void start(), RETRY_AFTER_MS)
   }
 
-  async function start(resync: boolean) {
+  /**
+   * Resyncs after every successful start, the first included: a change made between the page's
+   * first fetch and the hub joining would otherwise be missed until the next refresh.
+   */
+  async function start() {
     if (stopped) return
     handlers.onStatus('connecting')
     try {
       await connection.start()
       if (stopped) return
       handlers.onStatus('live')
-      if (resync) handlers.onResync()
+      handlers.onResync()
     } catch {
       if (stopped) return
       handlers.onStatus('offline')
-      scheduleStart(true)
+      scheduleStart()
     }
   }
 
-  void start(false)
+  void start()
 
   return {
     stop: async () => {

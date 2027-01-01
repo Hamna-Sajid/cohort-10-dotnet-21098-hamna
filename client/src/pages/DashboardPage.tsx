@@ -57,24 +57,36 @@ export function DashboardPage() {
               All tasks
             </Link>
           </div>
-          <UpNextList loading={pending.isPending || inProgress.isPending} tasks={upNext} showAssignee={isAdmin} />
+          <UpNextList
+            loading={(pending.isPending && !pending.isError) || (inProgress.isPending && !inProgress.isError)}
+            error={pending.error ?? inProgress.error}
+            tasks={upNext}
+            showAssignee={isAdmin}
+          />
         </section>
 
         <section aria-labelledby="finished">
           <div className="section-head">
             <h2 id="finished">Recently struck through</h2>
           </div>
-          <FinishedList loading={finished.isPending} tasks={finished.data?.items ?? []} showAssignee={isAdmin} />
+          <FinishedList
+            loading={finished.isPending && !finished.isError}
+            error={finished.error}
+            tasks={finished.data?.items ?? []}
+            showAssignee={isAdmin}
+          />
         </section>
       </div>
     </div>
   )
 }
 
-type TaskListProps = Readonly<{ loading: boolean; tasks: Task[]; showAssignee: boolean }>
+type TaskListProps = Readonly<{ loading: boolean; error: unknown; tasks: Task[]; showAssignee: boolean }>
 
-function UpNextList({ loading, tasks, showAssignee }: TaskListProps) {
+function UpNextList({ loading, error, tasks, showAssignee }: TaskListProps) {
   if (loading) return <Loading />
+  // A failed request is reported before any empty state, so "nothing waiting" is never a guess.
+  if (error && tasks.length === 0) return <ErrorNotice error={error} />
   if (tasks.length === 0) {
     return (
       <EmptyState
@@ -90,16 +102,23 @@ function UpNextList({ loading, tasks, showAssignee }: TaskListProps) {
     )
   }
   return (
-    <ul className="ledger">
-      {tasks.map((task) => (
-        <LedgerRow key={task.id} task={task} showAssignee={showAssignee} />
-      ))}
-    </ul>
+    <>
+      {/* One of the two open-status requests failed: say the list may be missing tasks. */}
+      {error !== null && error !== undefined && (
+        <ErrorNotice error={error}> Some tasks may be missing from this list.</ErrorNotice>
+      )}
+      <ul className="ledger">
+        {tasks.map((task) => (
+          <LedgerRow key={task.id} task={task} showAssignee={showAssignee} />
+        ))}
+      </ul>
+    </>
   )
 }
 
-function FinishedList({ loading, tasks, showAssignee }: TaskListProps) {
+function FinishedList({ loading, error, tasks, showAssignee }: TaskListProps) {
   if (loading) return <Loading />
+  if (error) return <ErrorNotice error={error} />
   if (tasks.length === 0) return <p className="muted dash-aside">Completed tasks will collect here.</p>
   return (
     <ul className="ledger ledger--done">

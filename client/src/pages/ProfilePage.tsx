@@ -12,6 +12,9 @@ export function ProfilePage() {
   const me = useMe()
   const summary = useDashboard()
 
+  // "…" while counting; a dash only once the counts have failed (the notice explains why).
+  const countPlaceholder = summary.isError ? '—' : '…'
+
   function handleLogout() {
     logout()
     void navigate('/login', { replace: true })
@@ -30,8 +33,8 @@ export function ProfilePage() {
 
       {me.isPending && <Loading />}
       {me.isError && <ErrorNotice error={me.error} />}
-      {me.data && (
-        <div className="profile">
+      <div className="profile">
+        {me.data && (
           <article className="library-card" aria-label="User details">
             <div className="library-card__head">
               <span className="eyebrow">Ledger · member card</span>
@@ -55,27 +58,29 @@ export function ProfilePage() {
               </div>
               <div>
                 <dt>{summary.data?.isAllTasks ? 'Tasks overseen' : 'Tasks on file'}</dt>
-                <dd>{summary.data?.total ?? '—'}</dd>
+                <dd>{summary.data?.total ?? countPlaceholder}</dd>
               </div>
               <div>
                 <dt>Completed</dt>
-                <dd>{summary.data?.completed ?? '—'}</dd>
+                <dd>{summary.data?.completed ?? countPlaceholder}</dd>
               </div>
               <div>
                 <dt>Card no.</dt>
                 <dd>{me.data.id.slice(0, 8).toUpperCase()}</dd>
               </div>
             </dl>
+            {summary.isError && <ErrorNotice error={summary.error}> Task counts are not available.</ErrorNotice>}
           </article>
+        )}
 
-          <div className="profile__aside stack">
-            <p className="lede">Signing out removes your session from this browser. Your tasks stay safely on file.</p>
-            <button type="button" className="btn btn--danger" onClick={handleLogout}>
-              Sign out
-            </button>
-          </div>
+        {/* Outside the card: signing out must work even when the profile cannot be loaded. */}
+        <div className="profile__aside stack">
+          <p className="lede">Signing out removes your session from this browser. Your tasks stay safely on file.</p>
+          <button type="button" className="btn btn--danger" onClick={handleLogout}>
+            Sign out
+          </button>
         </div>
-      )}
+      </div>
     </div>
   )
 }
