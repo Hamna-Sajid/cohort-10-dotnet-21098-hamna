@@ -17,24 +17,51 @@ export function isExpired(session: Session, now: number = Date.now()): boolean {
   return Number.isNaN(expires) || expires <= now
 }
 
-/** Reads the saved session; drops it if it is malformed or already expired. */
-export function loadSession(): Session | null {
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0
+
+/** True when a parsed record has every field the app reads, so a bad record cannot crash it later. */
+function isSession(value: unknown): value is Session {
+  if (typeof value !== 'object' || value === null) return false
+  const { accessToken, expiresAt, user } = value as Partial<Record<keyof Session, unknown>>
+  if (!isText(accessToken) || !isText(expiresAt) || typeof user !== 'object' || user === null) return false
+  const { id, fullName, email, roles } = user as Partial<Record<keyof User, unknown>>
+  return (
+    isText(id) &&
+    typeof fullName === 'string' &&
+    typeof email === 'string' &&
+    Array.isArray(roles) &&
+    roles.every((role) => typeof role === 'string')
+  )
+}
+
+/**
+ * Storage can be unavailable (blocked cookies, private modes, a full quota) and then every
+ * call throws. The session still works in memory; it just is not remembered after a reload.
+ */
+function tryStorage<T>(action: () => T, fallback: T): T {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const session = JSON.parse(raw) as Session
-    if (!session.accessToken || !session.user || isExpired(session)) {
-      localStorage.removeItem(STORAGE_KEY)
-      return null
-    }
-    return session
+    return action()
   } catch {
-    localStorage.removeItem(STORAGE_KEY)
-    return null
+    return fallback
   }
 }
 
+const forget = () => tryStorage(() => localStorage.removeItem(STORAGE_KEY), undefined)
+
+/** Reads the saved session; drops it if it is malformed or already expired. */
+export function loadSession(): Session | null {
+  const raw = tryStorage(() => localStorage.getItem(STORAGE_KEY), null)
+  if (!raw) return null
+
+  const parsed = tryStorage<unknown>(() => JSON.parse(raw), null)
+  if (!isSession(parsed) || isExpired(parsed)) {
+    forget()
+    return null
+  }
+  return parsed
+}
+
 export function saveSession(session: Session | null): void {
-  if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
-  else localStorage.removeItem(STORAGE_KEY)
+  if (session) tryStorage(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(session)), undefined)
+  else forget()
 }

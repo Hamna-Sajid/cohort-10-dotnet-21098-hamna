@@ -269,4 +269,49 @@ public sealed class TaskTransferServiceTests
 
         Assert.Equal(["Title is longer than 200 characters.", "Description is longer than 4000 characters."], error.Errors["Row 2"]);
     }
+
+    [Fact]
+    public async Task A_quoted_empty_csv_row_is_reported_not_skipped()
+    {
+        await using var host = new TaskTestHost();
+
+        var error = await ImportFailsAsync(host, "Title\n\"\"\nValid\n");
+
+        Assert.Equal(["Title is required."], error.Errors["Row 2"]);
+        Assert.Equal(0, await host.Db.Tasks.CountAsync());
+    }
+
+    [Fact]
+    public async Task Json_values_are_imported_exactly_as_written()
+    {
+        await using var host = new TaskTestHost();
+
+        await host.Transfer.ImportAsync(Text("""[{ "title": "'=x" }]"""), TaskFileFormat.Json);
+
+        Assert.Equal(1, await host.Db.Tasks.CountAsync(t => t.Title == "'=x"));
+    }
+
+    [Fact]
+    public async Task Literal_apostrophe_titles_survive_a_csv_round_trip()
+    {
+        await using var host = new TaskTestHost();
+        await host.CreateAsync("'=not a formula");
+
+        var csv = await host.Transfer.ExportAsync(new TaskQuery(), TaskFileFormat.Csv);
+        await host.Transfer.ImportAsync(new MemoryStream(csv.Content), TaskFileFormat.Csv);
+
+        Assert.Equal(2, await host.Db.Tasks.CountAsync(t => t.Title == "'=not a formula"));
+    }
+
+    [Theory]
+    [InlineData("""[{ "title": "A", "status": "_" }]""", "Status '_' is not one of: Pending, InProgress, Completed.")]
+    [InlineData("""[{ "title": "A", "priority": "-" }]""", "Priority '-' is not one of: Low, Medium, High, Critical.")]
+    public async Task Separator_only_enum_values_are_a_row_error_not_a_crash(string content, string message)
+    {
+        await using var host = new TaskTestHost();
+
+        var error = await ImportFailsAsync(host, content, TaskFileFormat.Json);
+
+        Assert.Equal([message], error.Errors["Item 1"]);
+    }
 }

@@ -178,7 +178,10 @@ The one deliberate `NOSONAR` is `role="list"` on the task card grid. It looks re
 
 ## Database migrations (code-first)
 
+The `dotnet ef` command comes from the local tool manifest (`dotnet-tools.json`). Restore it once per clone:
+
 ```bash
+dotnet tool restore
 dotnet ef migrations add <Name> --project src/TaskManager.Infrastructure --startup-project src/TaskManager.Api --output-dir Persistence/Migrations
 dotnet ef database update      --project src/TaskManager.Infrastructure --startup-project src/TaskManager.Api
 ```

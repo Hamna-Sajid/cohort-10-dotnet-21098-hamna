@@ -70,7 +70,8 @@ public sealed class TaskEndpointsTests(ApiFactory factory)
     {
         var (client, _) = await factory.CreateUserClientAsync();
 
-        var response = await client.PostJsonAsync("/api/tasks", new { title = "Sneaky", priority = 99 });
+        // 2 is a defined priority (High), so only the string-only enum converter can reject it.
+        var response = await client.PostJsonAsync("/api/tasks", new { title = "Sneaky", priority = (int)TaskPriority.High });
 
         await response.AssertProblemAsync(HttpStatusCode.BadRequest);
     }

@@ -73,7 +73,8 @@ describe('connectToTaskHub', () => {
     expect(hub.token).toBe('jwt-123')
     expect(hub.on).toHaveBeenCalledWith('TaskChanged', h.onTaskChanged)
     expect(h.onStatus.mock.calls).toEqual([['connecting'], ['live']])
-    expect(h.onResync).not.toHaveBeenCalled()
+    // Catches up on anything that changed between the first fetch and the hub joining.
+    expect(h.onResync).toHaveBeenCalledTimes(1)
   })
 
   it('retries after a failed start and resyncs once connected', async () => {
@@ -102,7 +103,7 @@ describe('connectToTaskHub', () => {
     hub.reconnectedHandlers.forEach((fn) => fn())
 
     expect(h.onStatus).toHaveBeenLastCalledWith('live')
-    expect(h.onResync).toHaveBeenCalledTimes(1)
+    expect(h.onResync).toHaveBeenCalledTimes(2) // first start, then the reconnect
   })
 
   it('starts again after the connection closes for good', async () => {
@@ -116,7 +117,7 @@ describe('connectToTaskHub', () => {
     await vi.advanceTimersByTimeAsync(15_000)
 
     expect(hub.start).toHaveBeenCalledTimes(2)
-    expect(h.onResync).toHaveBeenCalledTimes(1)
+    expect(h.onResync).toHaveBeenCalledTimes(2) // first start, then the restart
   })
 
   it('stops for good: no retries and no status updates afterwards', async () => {

@@ -81,4 +81,27 @@ public sealed class CsvTests
         Assert.Equal(value, Csv.Protect(value));
         Assert.Equal(value, Csv.Unprotect(value));
     }
+
+    [Theory]
+    [InlineData("'=x")]
+    [InlineData("''+1")]
+    [InlineData("'-")]
+    public void Literal_apostrophes_before_a_formula_survive_a_round_trip(string value)
+    {
+        var safe = Csv.Protect(value);
+
+        Assert.Equal("'" + value, safe);
+        Assert.Equal(value, Csv.Unprotect(safe));
+        Assert.NotEqual(Csv.Protect(value[1..]), safe); // '=x and =x no longer encode the same
+    }
+
+    [Fact]
+    public void A_quoted_empty_record_is_a_row_but_a_blank_line_is_not()
+    {
+        var (_, rows) = Read("Title\n\"\"\n\nValid\n\"\"");
+
+        Assert.Equal([2, 4, 5], rows.Select(r => r.Line));
+        Assert.Equal([""], rows[0].Cells);
+        Assert.Equal([""], rows[2].Cells);
+    }
 }

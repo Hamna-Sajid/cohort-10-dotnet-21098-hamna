@@ -104,3 +104,48 @@ describe('request', () => {
     await expect(request('/tasks')).rejects.toThrow('Cannot reach the server')
   })
 })
+
+describe('request: stale sessions and broken bodies', () => {
+  it('does not end a newer session when a request from an earlier one comes back 401', async () => {
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+    setAccessToken('token-A')
+    let respond: (response: Response) => void = () => {}
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise((resolve) => (respond = resolve)))
+
+    const pending = request('/tasks/export')
+    setAccessToken('token-B') // signed out and back in while the request was running
+    respond(new Response(null, { status: 401 }))
+
+    await expect(pending).rejects.toBeInstanceOf(ApiError)
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('still ends the session when the current token is rejected', async () => {
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+    setAccessToken('token-A')
+    mockFetch(401)
+
+    await expect(request('/tasks')).rejects.toBeInstanceOf(ApiError)
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a body cut off mid-read as an ApiError', async () => {
+    const broken = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"items": ['))
+          controller.error(new TypeError('network error'))
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(broken)
+
+    const error = await request('/tasks').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(0)
+  })
+})

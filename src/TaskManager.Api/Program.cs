@@ -124,6 +124,9 @@ catch (Exception ex) when (ex is not HostAbortedException)
 {
     // HostAbortedException is thrown on purpose by `dotnet ef` tooling; it is not a crash.
     Log.Fatal(ex, "Application terminated unexpectedly");
+
+    // A failed start must not look like success to scripts and process managers.
+    Environment.ExitCode = 1;
 }
 finally
 {
