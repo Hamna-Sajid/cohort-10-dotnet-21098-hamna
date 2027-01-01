@@ -1,0 +1,49 @@
+# Local development infrastructure.
+#   docker compose up -d                      SQL Server only
+#   docker compose --profile quality up -d    SQL Server + SonarQube (http://localhost:9100)
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: taskmanager-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (copy .env.example)}
+      MSSQL_PID: Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # Static analysis and coverage dashboard on http://localhost:9100 (port 9000 is often taken by
+  # Hadoop or MinIO; change it with SONAR_PORT). Needs about 2 GB of memory; first start takes a minute or two.
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    container_name: taskmanager-sonarqube
+    profiles: ["quality"]
+    environment:
+      # Fine for a local, single-node instance; skips the production Elasticsearch kernel checks.
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "${SONAR_PORT:-9100}:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  sqlserver-data:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:

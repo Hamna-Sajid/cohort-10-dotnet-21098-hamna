@@ -1,0 +1,7 @@
+@baseUrl = http://localhost:5006
+
+### Health check (includes database connectivity)
+GET {{baseUrl}}/health
+
+### OpenAPI document (Development only). Interactive UI: {{baseUrl}}/scalar
+GET {{baseUrl}}/openapi/v1.json
